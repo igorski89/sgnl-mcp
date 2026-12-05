@@ -184,10 +184,12 @@ func inviteSession(t *testing.T, f *fakeCal, h elicitFn) *mcp.ClientSession {
 	return cs
 }
 
+// A meeting far in the future: event_invite refuses one in the past (the
+// first date here, 3 Dec 2026, failed every run after it).
 func invite(t *testing.T, cs *mcp.ClientSession, attendees ...string) *mcp.CallToolResult {
 	t.Helper()
 	r, err := cs.CallTool(context.Background(), &mcp.CallToolParams{Name: "event_invite", Arguments: map[string]any{
-		"title": "Q4 review", "start": "2026-12-03T10:00", "minutes": 30, "attendees": attendees}})
+		"title": "Q4 review", "start": "2036-12-04T10:00", "minutes": 30, "attendees": attendees}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -205,7 +207,7 @@ func TestInviteOnlyWithThePersonsYes(t *testing.T) {
 		t.Fatalf("declined, yet: %q, %d sets", resultText(r), len(f.sets))
 	}
 	first, _, _ := strings.Cut(asked, "\n")
-	for _, want := range []string{"hugo@co.example", "p@other.example", `"Q4 review"`, "Thu 3 Dec 2026, 10:00", "1 OUTSIDE"} {
+	for _, want := range []string{"hugo@co.example", "p@other.example", `"Q4 review"`, "Thu 4 Dec 2036, 10:00", "1 OUTSIDE"} {
 		if !strings.Contains(first, want) {
 			t.Errorf("first line lacks %q: %q", want, first)
 		}
