@@ -126,8 +126,24 @@ exchanged token, so listmonk shows who; no stored key; users and roles
 only, never deleted). After finish-invite, group, disable and enable
 changes the sync runs by itself, but only adds and follows the login's
 status; disabling people who left the group is left to `admin_sync`. A
-failed sync is reported in the result and never undoes the change. The mailbox itself and the password manager
-aren't touched: group results say to run `bin/sgnl-vault-sync`. Never:
+failed sync is reported in the result and never undoes the change.
+
+The password manager (Vaultwarden) follows the same way with its
+organisation API key (`SGNL_MCP_VAULT_URL`, `SGNL_MCP_VAULT_ORG_CLIENT_ID`
+/ `_SECRET`; `SGNL_MCP_VAULT_GROUPS` as `vault-group=login-group,…`,
+`SGNL_MCP_VAULT_EXCLUDE` usernames never made members). That key can only
+import, so the gateway can't read the vault: it sends the members (new
+people invited by email, disabled logins revoked) and the managed groups
+(externalId `keycloak:<login group>`, kept from the first sync), set
+exactly. After a change it sends that without `overwriteExisting`, so
+nobody is removed. `admin_sync` sends it with `overwriteExisting`, which
+removes members from earlier syncs (those with an externalId) who are in
+none of the groups; people invited by hand and owners stay; the admin then
+types the group name to confirm. An owner still confirms new members and
+sets collections and their access in the vault: the key can't, and the
+results say so. The mailbox itself isn't touched. The password
+manager follows with `SGNL_MCP_VAULT_URL` (see below); without it, group
+results say to run `bin/sgnl-vault-sync`. Never:
 deleting people, passwords or passkeys, lockouts.
 
 Operations, read-only, also on the admin endpoint:

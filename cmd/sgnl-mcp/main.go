@@ -22,6 +22,10 @@
 //	SGNL_MCP_FORGEJO_URL    Forgejo (https://git.<apps domain>) and SGNL_MCP_FORGEJO_TOKEN, a
 //	                        dedicated site admin's token with scope write:admin only:
 //	                        admin_suspend/resume switch "prohibit login"; offboarding reads it
+//	SGNL_MCP_VAULT_URL      the password manager (https://vault.<apps domain>), with
+//	                        SGNL_MCP_VAULT_ORG_CLIENT_ID/_SECRET (the organisation's API key),
+//	                        SGNL_MCP_VAULT_GROUPS (vault-group=login-group, comma-separated) and
+//	                        SGNL_MCP_VAULT_EXCLUDE (usernames never made members)
 //	SGNL_MCP_FIRST_ADMIN    a username admin_suspend never touches (the operator does that)
 //	SGNL_MCP_SYNC_GROUP     with the admin write client and the newsletter app: whose
 //	                        listmonk accounts admin_sync keeps (default sgnl_users)
@@ -410,6 +414,26 @@ func main() {
 				at.Drive = &admin.Files{Base: ou, Token: gw.FilesToken, HTTP: &http.Client{Timeout: 20 * time.Second}}
 			}
 			at.FirstAdmin = strings.ToLower(os.Getenv("SGNL_MCP_FIRST_ADMIN"))
+			if vu := os.Getenv("SGNL_MCP_VAULT_URL"); vu != "" {
+				id, sec := os.Getenv("SGNL_MCP_VAULT_ORG_CLIENT_ID"), os.Getenv("SGNL_MCP_VAULT_ORG_CLIENT_SECRET")
+				if id == "" || sec == "" {
+					log.Fatal("sgnl-mcp: SGNL_MCP_VAULT_URL needs SGNL_MCP_VAULT_ORG_CLIENT_ID and SGNL_MCP_VAULT_ORG_CLIENT_SECRET")
+				}
+				groups := map[string]string{}
+				for _, p := range list("SGNL_MCP_VAULT_GROUPS") {
+					vg, lg, ok := strings.Cut(p, "=")
+					if !ok || strings.TrimSpace(vg) == "" || strings.TrimSpace(lg) == "" {
+						log.Fatalf("sgnl-mcp: SGNL_MCP_VAULT_GROUPS: %q isn't vault-group=login-group", p)
+					}
+					groups[strings.TrimSpace(vg)] = strings.TrimSpace(lg)
+				}
+				if len(groups) == 0 {
+					log.Fatal("sgnl-mcp: SGNL_MCP_VAULT_URL needs SGNL_MCP_VAULT_GROUPS (e.g. everyone=sgnl_users,admins=admins)")
+				}
+				at.Vault = &admin.Vault{Base: vu, ClientID: id, Secret: sec, Groups: groups, Exclude: list("SGNL_MCP_VAULT_EXCLUDE"),
+					HTTP: &http.Client{Timeout: 30 * time.Second}, Now: time.Now}
+				what += "; the password manager's members and groups follow the login server (admin_sync, and by itself after each change)"
+			}
 			what += "; suspend and resume a person in the login server, mail, Forgejo and the file app"
 			if t.News != nil {
 				// The newsletter app's accounts follow the login server, changed

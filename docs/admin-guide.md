@@ -64,7 +64,7 @@ Keep it separate from your everyday connection, and connect it only when you nee
 2. Tell her on another channel (phone, in person) to expect the email.
 3. **Finish:** once she has set a password and a passkey: *"Finish Anna's invitation, with the developers group."* It's refused until both are set. It then sets her company address and gives her access to the apps (`sgnl_users`) plus the groups you name.
 4. **Newsletter app:** her listmonk account is made by itself when you finish (the result's *sync* line says so).
-5. **Password manager (and, where the instance shares free/busy by default, calendar free/busy):** these follow only after whoever runs the instance runs their sync. Each result reminds you.
+5. **Password manager:** where the connection has the vault's key, she's invited to the organisation by itself (the *sync* line says so); an owner confirms her in the vault once she accepted. Otherwise, and for calendar free/busy where the instance shares it by default, whoever runs the instance runs their sync; each result reminds you.
 
 If the link expired or got lost: *"Send Anna a new set-up link."*
 
@@ -86,7 +86,9 @@ Everyone in `sgnl_users` has a newsletter (listmonk) account, matched by email, 
 >
 > "Sync the newsletter accounts." (the same, then the change after you confirm the list)
 
-This is also where accounts of people no longer in `sgnl_users` get disabled (never deleted). If the login server suddenly lists far fewer people (more than a quarter fewer than the newsletter app has enabled), nothing is changed. You need a newsletter account yourself: the changes are made as you.
+This is also where accounts of people no longer in `sgnl_users` get disabled (never deleted).
+
+The password manager works the same way where the connection has its key: after each change new people are invited and disabled ones revoked; *"Sync the password manager"* also removes synced members who are in none of the groups (people invited by hand and owners stay), and asks you to type the group name first. Confirming new members and setting collections stays with an owner in the vault. If the login server suddenly lists far fewer people (more than a quarter fewer than the newsletter app has enabled), nothing is changed. You need a newsletter account yourself: the changes are made as you.
 
 ### Someone left, or an account looks compromised
 

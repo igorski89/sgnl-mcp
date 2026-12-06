@@ -9,5 +9,5 @@ var AuditClear = map[string]bool{
 	"to": true, "from": true, "members": true, "sender_name": true, "mailbox": true, "person": true,
 	"tool": true, "since": true, "until": true, "target": true, "call": true, "apply": true,
 	// results
-	"done": true, "note": true, "count": true, "sync": true, "changes": true, "failed": true, "steps": true,
+	"done": true, "note": true, "count": true, "sync": true, "changes": true, "failed": true, "steps": true, "vault": true, "app": true,
 }

@@ -177,12 +177,20 @@ func (t *Tools) applyNews(ctx context.Context, tok string, p nlPlan, removals bo
 }
 
 // autoSync: after an admin's change to people or groups: adds and blocks
-// only. "" when there is nothing to sync with. Never an error: the
-// change itself is done; the result says what the sync did.
+// only. "" when there is nothing to sync with. Never an error: the change
+// itself is done; the result says what the sync did.
 func (t *Tools) autoSync(ctx context.Context) string {
-	if t.News == nil {
-		return ""
+	var out []string
+	if t.News != nil {
+		out = append(out, t.autoNews(ctx))
 	}
+	if t.Vault != nil {
+		out = append(out, t.autoVault(ctx))
+	}
+	return strings.Join(out, " | ")
+}
+
+func (t *Tools) autoNews(ctx context.Context) string {
 	tok, err := t.NewsToken(ctx)
 	if err != nil {
 		return "newsletter accounts: not synced (" + short(err.Error()) + "); run admin_sync"
@@ -211,14 +219,29 @@ func (t *Tools) autoSync(ctx context.Context) string {
 	return "newsletter accounts: " + strings.Join(parts, "; ")
 }
 
+// autoVault: the import without overwriteExisting: new people invited,
+// disabled ones revoked, the managed groups set; nobody removed.
+func (t *Tools) autoVault(ctx context.Context) string {
+	p, err := t.planVault(ctx)
+	if err == nil {
+		err = t.Vault.importOrg(ctx, p.body)
+	}
+	if err != nil {
+		return "password manager: not synced (" + short(err.Error()) + "); run admin_sync"
+	}
+	return fmt.Sprintf("password manager: members and groups sent (%d people; nobody removed, admin_sync does that). %s", len(p.body.Members), vaultLeft)
+}
+
 // ---- admin_sync
 
 type SyncIn struct {
-	Apply bool `json:"apply,omitempty" jsonschema:"false (default): only show what would change; true: change it, after the admin confirms the list"`
+	Apply bool   `json:"apply,omitempty" jsonschema:"false (default): only show what would change; true: change it, after the admin confirms the list"`
+	App   string `json:"app,omitempty" jsonschema:"newsletter, vault (the password manager), or empty for both"`
 }
 
 type SyncOut struct {
 	Changes []string `json:"changes" jsonschema:"what the newsletter app needs (or got) to match the login server"`
+	Vault   []string `json:"vault,omitempty" jsonschema:"what is sent to the password manager (it can't be read back, so it's always sent whole)"`
 	Done    []string `json:"done,omitempty"`
 	Failed  []string `json:"failed,omitempty"`
 	Members int      `json:"members" jsonschema:"people with an email in the login server's group"`
@@ -226,47 +249,98 @@ type SyncOut struct {
 }
 
 func (t *Tools) sync(ctx context.Context, req *mcp.CallToolRequest, in SyncIn) (*mcp.CallToolResult, SyncOut, error) {
-	tok, err := t.NewsToken(ctx)
-	if err != nil {
-		return nil, SyncOut{}, newsErr(err)
+	news, vault := t.News != nil, t.Vault != nil
+	switch in.App {
+	case "":
+	case "newsletter":
+		vault = false
+	case "vault":
+		news = false
+	default:
+		return nil, SyncOut{}, fmt.Errorf("app: newsletter, vault, or empty for both")
 	}
-	p, err := t.planNews(ctx, tok)
-	if err != nil {
-		return nil, SyncOut{}, err
+	if !news && !vault {
+		return nil, SyncOut{}, fmt.Errorf("the gateway has no %s connection to sync", map[string]string{"": "app", "newsletter": "newsletter", "vault": "password manager"}[in.App])
 	}
-	out := SyncOut{Changes: []string{}, Members: p.members}
-	for _, c := range p.changes {
-		out.Changes = append(out.Changes, c.line)
-	}
-	if len(p.changes) == 0 {
-		out.Note = "The newsletter app's accounts match the login server: nothing to change."
-		return nil, out, nil
-	}
-	if p.shrunk != "" {
-		out.Note = "CAREFUL: " + p.shrunk + ". If the login server is right (e.g. several people left), apply asks the admin to type " + t.syncGroup() + ". "
-	}
-	if !in.Apply {
-		out.Note += "Dry run: nothing changed. Call again with apply=true to make these changes (the admin confirms the list first)."
-		return nil, out, nil
-	}
-	removals := 0
-	for _, c := range p.changes {
-		if c.remove {
-			removals++
+	out := SyncOut{Changes: []string{}}
+	var notes []string
+	var tok string
+	var p nlPlan
+	if news {
+		var err error
+		if tok, err = t.NewsToken(ctx); err != nil {
+			return nil, SyncOut{}, newsErr(err)
+		}
+		if p, err = t.planNews(ctx, tok); err != nil {
+			return nil, SyncOut{}, err
+		}
+		out.Members = p.members
+		for _, c := range p.changes {
+			out.Changes = append(out.Changes, c.line)
+		}
+		if len(p.changes) == 0 {
+			notes = append(notes, "The newsletter app's accounts match the login server.")
+		}
+		if p.shrunk != "" {
+			notes = append(notes, "CAREFUL: "+p.shrunk+". If the login server is right (e.g. several people left), apply asks the admin to type "+t.syncGroup()+".")
 		}
 	}
-	first := fmt.Sprintf("Change %d newsletter (listmonk) account(s) to match the login server?", len(p.changes))
-	if removals > 0 {
-		first = fmt.Sprintf("Change %d newsletter (listmonk) account(s), DISABLING %d not in %s?", len(p.changes), removals, t.syncGroup())
+	var vp vaultPlan
+	if vault {
+		var err error
+		if vp, err = t.planVault(ctx); err != nil {
+			return nil, SyncOut{}, err
+		}
+		out.Vault = vp.lines
+		keyOK := "the organisation key is accepted"
+		if err := t.Vault.check(ctx); err != nil {
+			keyOK = "THE ORGANISATION KEY ISN'T ACCEPTED (" + short(err.Error()) + "): fix it before applying"
+		}
+		notes = append(notes, "Password manager ("+keyOK+"): the key can't read the vault, so this is what is sent, whole; on apply, members from earlier syncs who aren't listed are REMOVED (people invited by hand and owners stay). "+vaultLeft)
 	}
-	q := first + "\n\n- " + strings.Join(out.Changes, "\n- ") + "\n\nNothing is deleted; API users are never touched."
+	if len(p.changes) == 0 && !vault {
+		out.Note = strings.Join(append(notes, "Nothing to change."), " ")
+		return nil, out, nil
+	}
+	if !in.Apply {
+		out.Note = strings.Join(append(notes, "Dry run: nothing changed. Call again with apply=true to make these changes (the admin confirms the list first)."), " ")
+		return nil, out, nil
+	}
+
+	var parts []string
+	typed := false
+	if len(p.changes) > 0 {
+		removals := 0
+		for _, c := range p.changes {
+			if c.remove {
+				removals++
+			}
+		}
+		first := fmt.Sprintf("Newsletter (listmonk): change %d account(s) to match the login server", len(p.changes))
+		if removals > 0 {
+			first = fmt.Sprintf("Newsletter (listmonk): change %d account(s), DISABLING %d not in %s", len(p.changes), removals, t.syncGroup())
+		}
+		sec := first + " (nothing deleted; API users never touched):\n- " + strings.Join(out.Changes, "\n- ")
+		if p.shrunk != "" {
+			sec = "CAREFUL: " + p.shrunk + ".\n" + sec
+			typed = true
+		}
+		parts = append(parts, sec)
+	}
+	if vault {
+		parts = append(parts, "Password manager: set the synced members and groups to exactly this; synced members not listed are REMOVED (people invited by hand and owners stay), disabled logins revoked, new people invited by email:\n- "+strings.Join(vp.lines, "\n- "))
+		typed = true
+	}
+	q := "Sync the other apps' accounts with the login server?\n\n" + strings.Join(parts, "\n\n")
+	bind := strings.Join(out.Changes, "\n") + "\n" + strings.Join(vp.lines, "\n")
 	var res *mcp.CallToolResult
 	var ok bool
-	if p.shrunk != "" {
-		q = "CAREFUL: " + p.shrunk + ".\n\n" + q + "\n\nIf that is right, type " + t.syncGroup() + " to confirm."
-		res, ok, err = t.Ask.AskTyped(ctx, req, q, strings.Join(out.Changes, "\n"), "group", t.syncGroup())
+	var err error
+	if typed {
+		q += "\n\nIf that is right, type " + t.syncGroup() + " to confirm."
+		res, ok, err = t.Ask.AskTyped(ctx, req, q, bind, "group", t.syncGroup())
 	} else {
-		res, ok, err = t.Ask.Ask(ctx, req, q, strings.Join(out.Changes, "\n"))
+		res, ok, err = t.Ask.Ask(ctx, req, q, bind)
 	}
 	if err != nil || res != nil {
 		return res, SyncOut{}, err
@@ -274,8 +348,21 @@ func (t *Tools) sync(ctx context.Context, req *mcp.CallToolRequest, in SyncIn) (
 	if !ok {
 		return nil, SyncOut{}, errDecl
 	}
-	out.Done, out.Failed = t.applyNews(ctx, tok, p, true)
+	if len(p.changes) > 0 {
+		out.Done, out.Failed = t.applyNews(ctx, tok, p, true)
+	}
+	if vault {
+		vp.body.OverwriteExisting = true
+		if err := t.Vault.importOrg(ctx, vp.body); err != nil {
+			out.Failed = append(out.Failed, "password manager: "+short(err.Error()))
+		} else {
+			out.Done = append(out.Done, fmt.Sprintf("password manager: organisation set (%d members, %d groups)", len(vp.body.Members), len(vp.body.Groups)))
+		}
+	}
 	out.Note = "Done with the admin's confirmation."
+	if vault {
+		out.Note += " " + vaultLeft
+	}
 	if len(out.Failed) > 0 {
 		out.Note += " Some changes failed: see failed; run admin_sync again once fixed."
 	}

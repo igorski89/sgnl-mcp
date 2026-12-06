@@ -75,6 +75,9 @@ type Tools struct {
 	// Drive: the file app's accounts, as the admin. Both for admin_suspend
 	// and admin_resume (nil: that system isn't changed, and the result says
 	// so). FirstAdmin: never suspended here (the operator does that).
+	// Vault: the password manager's organisation (its API key): members and
+	// groups follow the login server in admin_sync and after each change.
+	Vault      *Vault
 	Forgejo    *Forgejo
 	Drive      *Files
 	FirstAdmin string
@@ -186,9 +189,9 @@ func (t *Tools) Register(s *mcp.Server) {
 		Description: "Suspend a person everywhere, reversibly (sabbatical, suspected compromise): the login server (account disabled, every session and token ends), mail logins incl. app passwords (mail keeps arriving), Forgejo (web and git tokens), the file app (apps and app tokens). Nothing is deleted. Each system is read first and only changed if needed; the result lists each with ✓ or ✗. The admin must type the username to confirm. Not yourself." + asks}, t.suspend)
 	add(t, s, &mcp.Tool{Name: "admin_resume", Annotations: w,
 		Description: "Give a suspended person their access back in the same four places (login server, mail logins, Forgejo, file app)." + asks}, t.resume)
-	if t.News != nil {
+	if t.News != nil || t.Vault != nil {
 		add(t, s, &mcp.Tool{Name: "admin_sync", Annotations: d,
-			Description: "Match the newsletter app's (listmonk) accounts to the login server: everyone in " + t.syncGroup() + " gets an account (matched by email, password login off), its status follows their login, and accounts of people no longer in the group are disabled (never deleted; API users never touched). Default: a dry run listing the changes; apply=true makes them after the admin confirms the list. Admin changes to people and groups run the adding part by themselves." + asks}, t.sync)
+			Description: "Match the other apps' accounts to the login server. Newsletter (listmonk): everyone in " + t.syncGroup() + " gets an account (matched by email, password login off), its status follows their login, and accounts of people no longer in the group are disabled (never deleted; API users never touched). Password manager: members and the managed groups are set from the login server's groups (new people invited by email, disabled logins revoked, synced people in none of the groups removed; people invited by hand and owners stay); an owner still confirms new members and sets collections in the vault. Default: a dry run listing the changes; apply=true makes them after the admin confirms the list (types the group name when people are removed from the vault, or the login server lists far fewer people). app: newsletter or vault for one only. Admin changes to people and groups run the adding part by themselves." + asks}, t.sync)
 	}
 }
 

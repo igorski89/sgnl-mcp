@@ -22,6 +22,8 @@ type fakeNews struct {
 	users []map[string]any
 	calls []string
 	puts  []map[string]any
+	// failPost: user creation fails (listmonk's own error)
+	failPost bool
 }
 
 func (f *fakeNews) serve(t *testing.T) *listmonk.Client {
@@ -41,6 +43,9 @@ func (f *fakeNews) serve(t *testing.T) *listmonk.Client {
 			json.NewEncoder(w).Encode(map[string]any{"data": f.users})
 		case r.Method == "GET" && r.URL.Path == "/api/roles/users":
 			w.Write([]byte(`{"data":[{"id":1,"name":"Super Admin"},{"id":2,"name":"Editor"}]}`))
+		case r.Method == "POST" && r.URL.Path == "/api/users" && f.failPost:
+			w.WriteHeader(400)
+			w.Write([]byte(`{"message":"username exists"}`))
 		case r.Method == "POST" && r.URL.Path == "/api/users":
 			body["id"] = float64(100 + len(f.users))
 			f.users = append(f.users, body)
@@ -128,7 +133,7 @@ func TestSyncDryRunThenApply(t *testing.T) {
 	if p := f.puts[0]; p["status"] != "disabled" || p["user_role_id"] != float64(1) || p["password_login"] != false || p["email"] != "gone@co.example" {
 		t.Errorf("status change: %v", p)
 	}
-	if txt, _ := call(t, cs, "admin_sync", nil); !strings.Contains(txt, "nothing to change") {
+	if txt, _ := call(t, cs, "admin_sync", nil); !strings.Contains(txt, "Nothing to change") {
 		t.Errorf("after apply: %s", txt)
 	}
 }

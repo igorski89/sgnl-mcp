@@ -336,9 +336,9 @@ func (t *Tools) suspendResume(ctx context.Context, req *mcp.CallToolRequest, in 
 	}
 	out.Note = "Done with the admin's confirmation. "
 	if suspend {
-		out.Note += "Mail apps connected right now stay connected until they reconnect. Check with admin_offboarding. " + vaultNote
+		out.Note += "Mail apps connected right now stay connected until they reconnect. Check with admin_offboarding. " + t.vaultNote()
 	} else {
-		out.Note += "If this was a suspected compromise: a new password and passkey (admin_setup_email), and they replace their mail app passwords and git tokens. " + vaultNote
+		out.Note += "If this was a suspected compromise: a new password and passkey (admin_setup_email), and they replace their mail app passwords and git tokens. " + t.vaultNote()
 	}
 	out.Sync = t.autoSync(ctx)
 	return nil, out, nil

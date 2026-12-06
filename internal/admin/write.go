@@ -51,7 +51,13 @@ func (t *Tools) freeBusyNote() string {
 // working (credentials other apps issue themselves).
 const suspendNote = "Mail app passwords, Forgejo git tokens and OpenCloud app tokens still work: for someone leaving, use admin_suspend (all four places)."
 
-const vaultNote = "Password manager: its members and collections follow the groups only when bin/sgnl-vault-sync runs on an admin's laptop; tell whoever runs the instance."
+// vaultNote: what's left for the password manager after a change.
+func (t *Tools) vaultNote() string {
+	if t.Vault != nil {
+		return "Password manager: an owner still confirms new members and sets collections in the vault."
+	}
+	return "Password manager: its members and collections follow the groups only when bin/sgnl-vault-sync runs on an admin's laptop; tell whoever runs the instance."
+}
 
 var (
 	reName  = regexp.MustCompile(`^[a-z0-9][a-z0-9._-]{0,63}$`)
@@ -400,7 +406,7 @@ func (t *Tools) finishInvite(ctx context.Context, req *mcp.CallToolRequest, in F
 		return nil, ChangeOut{}, partial(done, err)
 	}
 	return nil, ChangeOut{Done: "set-up finished", Username: in.Username, Email: email, Groups: t.groupsNow(ctx, in.Username), Apps: t.appsOf(add),
-		Note: "Done with the person's confirmation. Tell them they can use the apps now. " + vaultNote + t.freeBusyNote(), Sync: t.autoSync(ctx)}, nil
+		Note: "Done with the person's confirmation. Tell them they can use the apps now. " + t.vaultNote() + t.freeBusyNote(), Sync: t.autoSync(ctx)}, nil
 }
 
 // ---- admin_group_add / admin_group_remove
@@ -477,7 +483,7 @@ func (t *Tools) groupChange(ctx context.Context, req *mcp.CallToolRequest, in Gr
 	}
 	d := map[bool]string{true: "added to " + strings.Join(change, ", "), false: "removed from " + strings.Join(change, ", ")}[add]
 	return nil, ChangeOut{Done: d, Username: in.Username, Groups: t.groupsNow(ctx, in.Username), Apps: t.appsOf(change),
-		Note: "Done with the person's confirmation; it applies at their next login to each app. " + vaultNote, Sync: t.autoSync(ctx)}, nil
+		Note: "Done with the person's confirmation; it applies at their next login to each app. " + t.vaultNote(), Sync: t.autoSync(ctx)}, nil
 }
 
 // ---- admin_group_create
@@ -606,7 +612,7 @@ func (t *Tools) disable(ctx context.Context, req *mcp.CallToolRequest, in UserOn
 		return nil, ChangeOut{}, err
 	}
 	return nil, ChangeOut{Done: "disabled (every session and token ended)", Username: in.Username,
-		Note: "Done with the person's confirmation. " + suspendNote + " " + vaultNote, Sync: t.autoSync(ctx)}, nil
+		Note: "Done with the person's confirmation. " + suspendNote + " " + t.vaultNote(), Sync: t.autoSync(ctx)}, nil
 }
 
 func (t *Tools) enable(ctx context.Context, req *mcp.CallToolRequest, in UserOnlyIn) (*mcp.CallToolResult, ChangeOut, error) {
@@ -629,6 +635,6 @@ func (t *Tools) enable(ctx context.Context, req *mcp.CallToolRequest, in UserOnl
 	if err := t.Write.send(ctx, "PATCH", "/users/"+esc(in.Username), map[string]any{"disabled": false}, nil, false); err != nil {
 		return nil, ChangeOut{}, err
 	}
-	return nil, ChangeOut{Done: "enabled", Username: in.Username, Groups: u.out(false).Groups, Note: "Done with the person's confirmation. " + vaultNote,
+	return nil, ChangeOut{Done: "enabled", Username: in.Username, Groups: u.out(false).Groups, Note: "Done with the person's confirmation. " + t.vaultNote(),
 		Sync: t.autoSync(ctx)}, nil
 }
