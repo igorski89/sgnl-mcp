@@ -27,7 +27,10 @@ type Config struct {
 	// [smoke] items in listmonk and send a test and a transactional mail
 	// to the second account): off unless asked for, e.g. in dev.
 	Newsletter bool
-	HTTP       *http.Client
+	// Protocol: the MCP version to ask for ("" for the newest); an older
+	// one (e.g. 2025-11-25) is a client that only knows elicitation.
+	Protocol string
+	HTTP     *http.Client
 	// AnswerAfter: how long to "read" a question before answering (the
 	// gateway refuses answers faster than a person; default 2 s).
 	AnswerAfter time.Duration
@@ -126,9 +129,14 @@ func (r *Runner) connect(ctx context.Context, p *person) error {
 	if r.cfg.HTTP != nil && r.cfg.HTTP.Transport != nil {
 		next = r.cfg.HTTP.Transport
 	}
-	cs, err := c.Connect(ctx, &mcp.StreamableClientTransport{Endpoint: r.cfg.URL, HTTPClient: &http.Client{Transport: bearer{p.login, next}}}, nil)
+	cs, err := c.Connect(ctx, &mcp.StreamableClientTransport{Endpoint: r.cfg.URL, HTTPClient: &http.Client{Transport: bearer{p.login, next}}},
+		&mcp.ClientSessionOptions{ProtocolVersion: r.cfg.Protocol})
 	if err != nil {
 		return fmt.Errorf("%s: couldn't connect: %w", p.user, err)
+	}
+	if v := cs.InitializeResult().ProtocolVersion; r.cfg.Protocol != "" && v != r.cfg.Protocol {
+		cs.Close()
+		return fmt.Errorf("%s: asked for MCP %s, the gateway agreed on %s", p.user, r.cfg.Protocol, v)
 	}
 	p.cs = cs
 	return nil

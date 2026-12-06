@@ -39,6 +39,7 @@ func main() {
 	readOnly := flag.Bool("read-only", false, "only the read-only steps: no changes, no sweep")
 	only := flag.String("only", "", "only these tools (comma-separated)")
 	newsletter := flag.Bool("newsletter", false, "also the newsletter steps: [smoke] items in listmonk, a test and a transactional mail to the second account (dev; not against production unless agreed)")
+	protocol := flag.String("protocol", "", "the MCP version to ask for (default: the newest); e.g. 2025-11-25 for a client that only knows elicitation")
 	flag.Parse()
 	need := func(k string) string {
 		v := os.Getenv(k)
@@ -62,7 +63,7 @@ func main() {
 			Login: &smoke.Login{Path: need("SGNL_SMOKE_" + p + "_TOKEN"), TokenURL: tokURL, ClientID: client, HTTP: hc}}
 	}
 	cfg := smoke.Config{URL: need("SGNL_SMOKE_URL"), Accounts: [2]smoke.Account{acct("A"), acct("B")},
-		Shared: need("SGNL_SMOKE_SHARED"), Outside: os.Getenv("SGNL_SMOKE_OUTSIDE"), ReadOnly: *readOnly, Newsletter: *newsletter, Log: os.Stderr}
+		Shared: need("SGNL_SMOKE_SHARED"), Outside: os.Getenv("SGNL_SMOKE_OUTSIDE"), ReadOnly: *readOnly, Newsletter: *newsletter, Protocol: *protocol, Log: os.Stderr}
 	if *only != "" {
 		cfg.Only = strings.Split(*only, ",")
 	}

@@ -83,6 +83,12 @@ func (f *fakeListmonk) changed() []string {
 
 func newsSession(t *testing.T, f *fakeListmonk, h elicitFn, mod func(*Tools)) *mcp.ClientSession {
 	t.Helper()
+	return newsSessionAt(t, f, h, mod, "")
+}
+
+// newsSessionAt: a session at a given protocol version ("" for the newest).
+func newsSessionAt(t *testing.T, f *fakeListmonk, h elicitFn, mod func(*Tools), version string) *mcp.ClientSession {
+	t.Helper()
 	srv := f.serve(t)
 	s := mcp.NewServer(&mcp.Implementation{Name: "t"}, nil)
 	tl := &Tools{Auth: fakeTokens{}, News: listmonk.New(srv.URL), Access: Access{All: true}, InternalDomains: []string{"co.example"}}
@@ -94,7 +100,8 @@ func newsSession(t *testing.T, f *fakeListmonk, h elicitFn, mod func(*Tools)) *m
 	if _, err := s.Connect(context.Background(), st, nil); err != nil {
 		t.Fatal(err)
 	}
-	cs, err := mcp.NewClient(&mcp.Implementation{Name: "c"}, &mcp.ClientOptions{ElicitationHandler: h}).Connect(context.Background(), ct, nil)
+	cs, err := mcp.NewClient(&mcp.Implementation{Name: "c"}, &mcp.ClientOptions{ElicitationHandler: h}).Connect(context.Background(), ct,
+		&mcp.ClientSessionOptions{ProtocolVersion: version})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -344,24 +351,31 @@ func TestAttribsCapped(t *testing.T) {
 // A confirmed action costs two of the outward budget, both paid when the
 // question is asked; a call that doesn't ask costs one. With one left, a
 // send is refused before asking, never after the person's yes.
+// On current clients and on older ones that only know elicitation (the SDK
+// asks for the tool there and calls it again with the answer).
 func TestConfirmedActionsPayWhenAsking(t *testing.T) {
-	f := &fakeListmonk{}
-	var asked []string
-	cs := newsSession(t, f, answerAs("accept", &asked), nil)
-	// Refused without asking (already scheduled): one of 20.
-	if _, isErr := call(t, cs, "newsletter_campaign_send", map[string]any{"id": 11}); !isErr {
-		t.Fatal("a scheduled campaign was sent")
-	}
-	for i := range 9 {
-		if txt, isErr := call(t, cs, "newsletter_campaign_send", map[string]any{"id": 10}); isErr {
-			t.Fatalf("send %d: %s", i+1, txt)
+	for _, v := range []string{"", "2025-11-25", "2025-06-18"} {
+		f := &fakeListmonk{}
+		var asked []string
+		cs := newsSessionAt(t, f, answerAs("accept", &asked), nil, v)
+		if got := cs.InitializeResult().ProtocolVersion; v != "" && got != v {
+			t.Fatalf("asked for %s, got %s", v, got)
 		}
-	}
-	txt, isErr := call(t, cs, "newsletter_campaign_send", map[string]any{"id": 10})
-	if !isErr || !strings.Contains(txt, "too many outward") || len(asked) != 9 {
-		t.Errorf("with one left: %s, %d questions", txt, len(asked))
-	}
-	if n := len(f.changed()); n != 9 {
-		t.Errorf("%d sends", n)
+		// Refused without asking (already scheduled): one of 20.
+		if _, isErr := call(t, cs, "newsletter_campaign_send", map[string]any{"id": 11}); !isErr {
+			t.Fatalf("%q: a scheduled campaign was sent", v)
+		}
+		for i := range 9 {
+			if txt, isErr := call(t, cs, "newsletter_campaign_send", map[string]any{"id": 10}); isErr {
+				t.Fatalf("%q: send %d: %s", v, i+1, txt)
+			}
+		}
+		txt, isErr := call(t, cs, "newsletter_campaign_send", map[string]any{"id": 10})
+		if !isErr || !strings.Contains(txt, "too many outward") || len(asked) != 9 {
+			t.Errorf("%q: with one left: %s, %d questions", v, txt, len(asked))
+		}
+		if n := len(f.changed()); n != 9 {
+			t.Errorf("%q: %d sends", v, n)
+		}
 	}
 }

@@ -327,6 +327,10 @@ is needed.
   The newsletter steps run only with `-newsletter`: they create and delete
   `[smoke]` items in listmonk and send a test and a transactional mail to
   the second account, so they're meant for a test instance (mail caught).
+  `-protocol 2025-11-25` connects as an older client that only knows
+  elicitation. Confirmations then come as a separate question during the
+  call, not as an input request in the result. The run fails if the
+  gateway agrees on another version.
 - **Timing:** each run uses most of a person's burst of outward actions
   (sending, inviting, sharing). Leave about 20 minutes between full runs;
   otherwise steps show as `rate-limited` rather than failing silently.
