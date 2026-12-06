@@ -47,7 +47,7 @@ var accountProps = []string{"id", "@type", "name", "domainId", "emailAddress", "
 // The only reads, each with the only properties it may ask for.
 var mailReads = map[string][]string{
 	"x:Account/query":       nil,
-	"x:Account/get":         append(slices.Clone(accountProps), "permissions"),
+	"x:Account/get":         append(slices.Clone(accountProps), "permissions", "roles"),
 	"x:Domain/get":          {"id", "name", "catchAllAddress"},
 	"x:QueuedMessage/query": nil,
 	"x:QueuedMessage/get":   {"id", "createdAt", "nextRetry", "nextNotify", "returnPath", "recipients", "size", "envId", "priority", "flags"},

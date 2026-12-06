@@ -216,7 +216,7 @@ func TestNoWriteToolsWithoutWriteClient(t *testing.T) {
 	for _, tc := range []struct {
 		at   *Tools
 		want int
-	}{{&Tools{API: read}, 0}, {&Tools{API: read, Write: write, Ask: &confirm.Asker{}}, 7}, {writeTools(read, write), 9}} {
+	}{{&Tools{API: read}, 0}, {&Tools{API: read, Write: write, Ask: &confirm.Asker{}}, 9}, {writeTools(read, write), 11}} {
 		cs, _ := wsession(t, tc.at, yes)
 		r, err := cs.ListTools(context.Background(), nil)
 		if err != nil {
@@ -420,7 +420,7 @@ func TestDisableNeedsTheTypedUsername(t *testing.T) {
 	if txt, isErr := call(t, cs, "admin_disable", map[string]any{"username": "boss"}); !isErr || !strings.Contains(txt, "yourself") {
 		t.Errorf("self: %q", txt)
 	}
-	if txt, isErr := call(t, cs, "admin_disable", map[string]any{"username": "hugo"}); isErr || !f.users["hugo"].Disabled || !strings.Contains(txt, "bin/sgnl-user-suspend") {
+	if txt, isErr := call(t, cs, "admin_disable", map[string]any{"username": "hugo"}); isErr || !f.users["hugo"].Disabled || !strings.Contains(txt, "admin_suspend") {
 		t.Fatalf("disable: %q", txt)
 	}
 	q := (*asked)[0]

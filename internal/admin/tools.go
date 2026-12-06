@@ -71,6 +71,13 @@ type Tools struct {
 	// SyncGroup: whose accounts the apps get (default sgnl_users); NewsRole:
 	// the listmonk user role new accounts get (default "Super Admin").
 	SyncGroup, NewsRole string
+	// Forgejo: the code app's admin API (a site admin's write:admin token);
+	// Drive: the file app's accounts, as the admin. Both for admin_suspend
+	// and admin_resume (nil: that system isn't changed, and the result says
+	// so). FirstAdmin: never suspended here (the operator does that).
+	Forgejo    *Forgejo
+	Drive      *Files
+	FirstAdmin string
 	// GroupApps: what the instance's own groups open, shown when someone
 	// is added or removed (SGNL's own groups are built in).
 	GroupApps map[string]string
@@ -91,7 +98,7 @@ func (t *Tools) Register(s *mcp.Server) {
 	add(t, s, &mcp.Tool{Name: "admin_audit", Annotations: ro,
 		Description: "Recent changes to accounts and groups (who changed what), newest first; optionally for one person."}, t.audit)
 	add(t, s, &mcp.Tool{Name: "admin_offboarding", Annotations: ro,
-		Description: "What does a person still have? A read-only checklist for offboarding: login account, groups, sessions and credentials; mailbox, whether mail logins are allowed, shared mailboxes; file-app account and project spaces (flags spaces where they're the only manager); their recent use of SGNL MCP. Each section says found, checked and nothing, or NOT CHECKED (with why and how to check instead); systems the gateway can't see (Forgejo, Vaultwarden, listmonk, app passwords, mail filters) are always NOT CHECKED. Changes nothing."}, t.offboarding)
+		Description: "What does a person still have? A read-only checklist for offboarding: login account, groups, sessions and credentials; mailbox, whether mail logins are allowed, shared mailboxes; file-app account and project spaces (flags spaces where they're the only manager); their recent use of SGNL MCP. Each section says found, checked and nothing, or NOT CHECKED (with why and how to check instead); Forgejo when the gateway has its key; systems the gateway can't see (Vaultwarden, listmonk, app passwords, mail filters) are always NOT CHECKED. Changes nothing."}, t.offboarding)
 	if t.Audit != nil {
 		add(t, s, &mcp.Tool{Name: "mcp_audit_search", Annotations: ro,
 			Description: "Search the gateway's audit trail: every tool call through SGNL MCP (people's and admins'), with the question shown, the answer given and what was done. By person, tool, time, call or target. People's own calls show only who, what and targets, never content."}, t.auditSearch)
@@ -172,9 +179,13 @@ func (t *Tools) Register(s *mcp.Server) {
 	add(t, s, &mcp.Tool{Name: "admin_logout", Annotations: d,
 		Description: "End all of a person's login sessions and app tokens now (they can log in again). Not yourself." + asks}, t.logout)
 	add(t, s, &mcp.Tool{Name: "admin_disable", Annotations: d,
-		Description: "Disable a person's account: they lose every login now (every session and token of the login server ends; app passwords in mail, Forgejo and the file app stay until the full suspend); nothing is deleted. The admin must type the username to confirm. Not yourself." + asks}, t.disable)
+		Description: "Disable a person's account: they lose every login now (every session and token of the login server ends; app passwords in mail, Forgejo and the file app stay: admin_suspend stops those too); nothing is deleted. The admin must type the username to confirm. Not yourself." + asks}, t.disable)
 	add(t, s, &mcp.Tool{Name: "admin_enable", Annotations: w,
 		Description: "Enable a disabled account again." + asks}, t.enable)
+	add(t, s, &mcp.Tool{Name: "admin_suspend", Annotations: d,
+		Description: "Suspend a person everywhere, reversibly (sabbatical, suspected compromise): the login server (account disabled, every session and token ends), mail logins incl. app passwords (mail keeps arriving), Forgejo (web and git tokens), the file app (apps and app tokens). Nothing is deleted. Each system is read first and only changed if needed; the result lists each with ✓ or ✗. The admin must type the username to confirm. Not yourself." + asks}, t.suspend)
+	add(t, s, &mcp.Tool{Name: "admin_resume", Annotations: w,
+		Description: "Give a suspended person their access back in the same four places (login server, mail logins, Forgejo, file app)." + asks}, t.resume)
 	if t.News != nil {
 		add(t, s, &mcp.Tool{Name: "admin_sync", Annotations: d,
 			Description: "Match the newsletter app's (listmonk) accounts to the login server: everyone in " + t.syncGroup() + " gets an account (matched by email, password login off), its status follows their login, and accounts of people no longer in the group are disabled (never deleted; API users never touched). Default: a dry run listing the changes; apply=true makes them after the admin confirms the list. Admin changes to people and groups run the adding part by themselves." + asks}, t.sync)

@@ -49,7 +49,7 @@ func (t *Tools) freeBusyNote() string {
 
 // suspendNote: what logging out or disabling at the login server leaves
 // working (credentials other apps issue themselves).
-const suspendNote = "Mail app passwords, Forgejo git tokens and OpenCloud app tokens still work: for someone leaving, ask whoever runs the instance for the full suspend (bin/sgnl-user-suspend)."
+const suspendNote = "Mail app passwords, Forgejo git tokens and OpenCloud app tokens still work: for someone leaving, use admin_suspend (all four places)."
 
 const vaultNote = "Password manager: its members and collections follow the groups only when bin/sgnl-vault-sync runs on an admin's laptop; tell whoever runs the instance."
 
@@ -594,7 +594,7 @@ func (t *Tools) disable(ctx context.Context, req *mcp.CallToolRequest, in UserOn
 	if u.Disabled {
 		return nil, ChangeOut{}, fmt.Errorf("%s is already disabled", in.Username)
 	}
-	q := fmt.Sprintf("Disable %s? They lose EVERY login now.\n\nEvery session and token of the login server ends and they can't log in until enabled again (admin_enable). App passwords in mail, Forgejo and the file app keep working until the full suspend (ask whoever runs the instance). Nothing of theirs is deleted.\n\nType their username, %s, to confirm.", in.Username, in.Username)
+	q := fmt.Sprintf("Disable %s? They lose EVERY login now.\n\nEvery session and token of the login server ends and they can't log in until enabled again (admin_enable). App passwords in mail, Forgejo and the file app keep working: admin_suspend stops those too. Nothing of theirs is deleted.\n\nType their username, %s, to confirm.", in.Username, in.Username)
 	res, ok, err := t.Ask.AskTyped(ctx, req, q, u.bind(), "username", in.Username)
 	if err != nil || res != nil {
 		return res, ChangeOut{}, err
@@ -617,7 +617,7 @@ func (t *Tools) enable(ctx context.Context, req *mcp.CallToolRequest, in UserOnl
 	if !u.Disabled {
 		return nil, ChangeOut{}, fmt.Errorf("%s isn't disabled", in.Username)
 	}
-	q := fmt.Sprintf("Enable %s again?\n\nThey can log in again with their own password and passkey, with their groups as before: %s.", in.Username,
+	q := fmt.Sprintf("Enable %s again?\n\nThey can log in again with their own password and passkey, with their groups as before: %s. (If they were suspended, admin_resume also unblocks mail, Forgejo and the file app.)", in.Username,
 		strings.Join(u.out(false).Groups, ", "))
 	res, ok, err := t.Ask.Ask(ctx, req, q, u.bind())
 	if err != nil || res != nil {

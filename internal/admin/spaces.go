@@ -61,6 +61,7 @@ var (
 	rePerms  = regexp.MustCompile(`^/graph/v1beta1/drives/[^/?#]+/root/permissions$`)
 	rePerm   = regexp.MustCompile(`^/graph/v1beta1/drives/[^/?#]+/root/permissions/[^/?#]+$`)
 	reUsers  = regexp.MustCompile(`^/graph/v1\.0/(users|groups)$`)
+	reUser   = regexp.MustCompile(`^/graph/v1\.0/users/[^/?#]+$`)
 	roleIDs  = func() []string {
 		var o []string
 		for _, v := range spaceRoles {
@@ -125,6 +126,11 @@ func filesAllowed(method, path string, body map[string]any) error {
 		return nil
 	case method == "DELETE" && rePerm.MatchString(path):
 		return keys()
+	case method == "PATCH" && reUser.MatchString(path):
+		if _, ok := body["accountEnabled"].(bool); !ok || len(body) != 1 {
+			return fmt.Errorf("a file-app account is only ever switched on or off (accountEnabled)")
+		}
+		return nil
 	}
 	return fmt.Errorf("the gateway doesn't call %s %s", method, path)
 }

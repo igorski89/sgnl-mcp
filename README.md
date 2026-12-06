@@ -116,6 +116,7 @@ actions: any app that can show the question):
 | `admin_setup_email` | a set-up link to the address on file (24 h) | disabled accounts |
 | `admin_logout` | ends all their sessions and tokens | yourself |
 | `admin_disable` / `admin_enable` | disable ends every session and token; **the admin types the username** to confirm | disabling yourself |
+| `admin_suspend` / `admin_resume` | a person's access in four places, reversibly: login server (disabled), mail logins incl. app passwords (`permissions` between Inherit and authenticate off, only on plain user accounts; needs the mail server fork's exemption and the write key), Forgejo `prohibit_login` (`SGNL_MCP_FORGEJO_URL` / `_TOKEN`: a dedicated site admin's token, scope write:admin), file-app `accountEnabled` (`SGNL_MCP_OPENCLOUD_URL`, as the admin). Each system is read first and only changed if needed; the result lists each ✓/✗. **Suspend: the admin types the username** | yourself; `SGNL_MCP_FIRST_ADMIN`; administrator mail accounts (reported, the rest done) |
 | `admin_sync` | the newsletter app's (listmonk) accounts follow the login server: everyone in `sgnl_users` (`SGNL_MCP_SYNC_GROUP`) with an email gets one (matched by email, role `SGNL_MCP_NEWSLETTER_ROLE`, default Super Admin, password login off), its status follows their login, accounts of people no longer in the group are disabled. Dry run by default; `apply` asks with the whole list | a login-server answer with more than 25% fewer people than the app has enabled |
 
 `admin_invite` and `admin_finish_invite` exist only with

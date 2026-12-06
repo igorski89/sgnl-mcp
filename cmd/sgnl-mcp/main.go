@@ -19,6 +19,10 @@
 //	SGNL_MCP_NEWSLETTER_URL the newsletter app (listmonk, the fork that takes login-server
 //	                        tokens), e.g. http://listmonk:9000: the newsletter_* tools
 //	SGNL_MCP_NEWSLETTER_AUDIENCE its audience at the issuer (required with the URL)
+//	SGNL_MCP_FORGEJO_URL    Forgejo (https://git.<apps domain>) and SGNL_MCP_FORGEJO_TOKEN, a
+//	                        dedicated site admin's token with scope write:admin only:
+//	                        admin_suspend/resume switch "prohibit login"; offboarding reads it
+//	SGNL_MCP_FIRST_ADMIN    a username admin_suspend never touches (the operator does that)
 //	SGNL_MCP_SYNC_GROUP     with the admin write client and the newsletter app: whose
 //	                        listmonk accounts admin_sync keeps (default sgnl_users)
 //	SGNL_MCP_NEWSLETTER_ROLE the listmonk user role new accounts get (default "Super Admin")
@@ -371,6 +375,13 @@ func main() {
 			at.Ask = t.Asker()
 			what += "; the file app's project spaces (list; create, members, size limit, each only after the admin confirms)"
 		}
+		if fu := os.Getenv("SGNL_MCP_FORGEJO_URL"); fu != "" {
+			if os.Getenv("SGNL_MCP_FORGEJO_TOKEN") == "" {
+				log.Fatal("sgnl-mcp: SGNL_MCP_FORGEJO_URL is set but SGNL_MCP_FORGEJO_TOKEN is not")
+			}
+			at.Forgejo = &admin.Forgejo{Base: fu, Token: os.Getenv("SGNL_MCP_FORGEJO_TOKEN"), HTTP: &http.Client{Timeout: 20 * time.Second}}
+			what += ", whether people may log in to Forgejo"
+		}
 		if wid := os.Getenv("SGNL_MCP_ADMIN_WRITE_CLIENT_ID"); wid != "" {
 			if os.Getenv("SGNL_MCP_ADMIN_WRITE_CLIENT_SECRET") == "" {
 				log.Fatal("sgnl-mcp: SGNL_MCP_ADMIN_WRITE_CLIENT_ID is set but SGNL_MCP_ADMIN_WRITE_CLIENT_SECRET is not")
@@ -392,6 +403,14 @@ func main() {
 				slog.Warn("sgnl-mcp: SGNL_MCP_ADMIN_USER_DOMAIN not set: no admin_invite or admin_finish_invite")
 			}
 			what += "; changes to people and groups (invite, groups, set-up link, log out, disable), each only after the admin confirms in their app"
+			// admin_suspend / admin_resume: the file app's accounts as the admin
+			// (the Admin role), Forgejo with its key; the mail server with the
+			// write key. Missing ones are reported as not changed.
+			if ou := os.Getenv("SGNL_MCP_OPENCLOUD_URL"); ou != "" {
+				at.Drive = &admin.Files{Base: ou, Token: gw.FilesToken, HTTP: &http.Client{Timeout: 20 * time.Second}}
+			}
+			at.FirstAdmin = strings.ToLower(os.Getenv("SGNL_MCP_FIRST_ADMIN"))
+			what += "; suspend and resume a person in the login server, mail, Forgejo and the file app"
 			if t.News != nil {
 				// The newsletter app's accounts follow the login server, changed
 				// as the calling admin (their own exchanged token).

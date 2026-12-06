@@ -83,6 +83,9 @@ func notChecked(section, why, how string) Check {
 // suspendHint: the operator's command that shows (and does) the full
 // suspend; the operator's tools need the instance named.
 func (t *Tools) suspendHint(user string) string {
+	if t.Write != nil && t.Ask != nil {
+		return "to block what's open: admin_suspend " + user
+	}
 	inst := t.Instance
 	if inst == "" {
 		inst = "<instance>"
@@ -131,8 +134,7 @@ func (t *Tools) offboarding(ctx context.Context, _ *mcp.CallToolRequest, in Offb
 	for _, k := range []string{"mail", "files", "ai"} {
 		out.Sections = append(out.Sections, results[k]...)
 	}
-	out.Sections = append(out.Sections,
-		notChecked("Forgejo (web login and git tokens)", "the gateway has no access to Forgejo", hint),
+	out.Sections = append(out.Sections, t.offForgejo(ctx, user, hint),
 		notChecked("Vaultwarden (password vault membership)", "the gateway has no access to Vaultwarden", "check in Vaultwarden's admin page"),
 		notChecked("listmonk (newsletter access)", "the gateway has no access to listmonk", "check in listmonk's settings (users)"),
 	)
@@ -403,6 +405,31 @@ func (t *Tools) offFiles(ctx context.Context, user string, loginGroups []string,
 			"ask each space's managers, or check as a member"))
 	}
 	return append(out, tokens)
+}
+
+// ---- Forgejo
+
+func (t *Tools) offForgejo(ctx context.Context, user, hint string) Check {
+	const sec = "Forgejo (web login and git tokens)"
+	if t.Forgejo == nil {
+		return notChecked(sec, "the gateway has no access to Forgejo", hint)
+	}
+	c, cancel := context.WithTimeout(ctx, sectionTimeout)
+	defer cancel()
+	u, err := t.Forgejo.user(c, user)
+	switch {
+	case err != nil:
+		return notChecked(sec, "Forgejo didn't answer: "+short(err.Error()), hint)
+	case u == nil:
+		return Check{Section: sec, Info: []string{"no Forgejo account (never logged in there)"}}
+	case u.ProhibitLogin:
+		return Check{Section: sec, Info: []string{"login prohibited (web and git tokens refused)"}}
+	}
+	ch := Check{Section: sec, Found: []string{"login allowed (web and git tokens)"}}
+	if u.IsAdmin {
+		ch.Found = append(ch.Found, "Forgejo site admin")
+	}
+	return ch
 }
 
 // ---- 4. the AI gateway (this gateway's audit trail)

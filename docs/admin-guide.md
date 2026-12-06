@@ -92,10 +92,16 @@ This is also where accounts of people no longer in `sgnl_users` get disabled (ne
 
 - *"Log Hugo out everywhere."* ends every session and app token now. They can log in again with their own password and passkey (do this after a lost laptop, for example).
 - *"Disable Hugo."* ends every session and stops all logins until enabled again. Nothing of theirs is deleted.
-  - The confirmation says **they lose EVERY login now** (and that app passwords keep working until the full suspend) and asks you to **type their username**. Only the exact username counts.
+  - The confirmation says **they lose EVERY login now** (and that app passwords keep working; suspend stops those too) and asks you to **type their username**. Only the exact username counts.
 - *"Enable Hugo again."* restores access with their groups as before.
 
-Neither ends what other apps issued themselves: app passwords for mail apps, git tokens in Forgejo and app tokens in the file app keep working. For someone leaving, ask whoever runs the instance for the full suspend; each result reminds you.
+Neither ends what other apps issued themselves: app passwords for mail apps, git tokens in Forgejo and app tokens in the file app keep working. For someone leaving, or a suspected compromise, suspend them:
+
+- *"Suspend Hugo."* (`admin_suspend`) blocks four places at once: the login server (disabled, every session ends), mail logins including app passwords (mail keeps arriving), Forgejo (web and git tokens) and the file app (apps and app tokens). Nothing is deleted.
+  - The confirmation lists each system's state now and what changes, and asks you to **type their username**.
+  - The result lists each system with ✓ or ✗. Something it couldn't change (e.g. an administrator's mail account, which needs full rights on the mail server) says so; run it again once fixed, it only changes what's still open.
+  - Mail apps connected right now stay connected until they reconnect.
+- *"Resume Hugo."* (`admin_resume`) gives all four back. After a suspected compromise: a new set-up link first, and they replace their mail app passwords and git tokens.
 
 - *"What does Hugo still have?"* gives a read-only checklist (`admin_offboarding`). It covers:
   - their login account, groups, sessions and credentials;
@@ -103,10 +109,10 @@ Neither ends what other apps issued themselves: app passwords for mail apps, git
   - their file-app account and project spaces, flagging spaces where they're the only manager;
   - their recent use of the AI connection.
 - Each part says **found**, **checked, nothing** or **NOT CHECKED**, with why and how to check instead. NOT CHECKED means unknown, never empty.
-- Some things the connection can't see, so they're always NOT CHECKED: Forgejo, Vaultwarden, listmonk, mail app passwords, mail filters and forwarding, and file-app tokens and shares.
+- Forgejo is checked when the connection has its key. Some things it can't see, so they're always NOT CHECKED: Vaultwarden, listmonk, mail app passwords, mail filters and forwarding, and file-app tokens and shares.
 - Spaces whose members the file app hides from you (spaces you aren't in) are counted as not checked.
 
-You can't log out or disable yourself here.
+You can't log out, disable or suspend yourself here.
 
 ## The server's health
 

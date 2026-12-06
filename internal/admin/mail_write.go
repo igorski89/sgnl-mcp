@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"maps"
 	"math"
+	"reflect"
 	"regexp"
 	"slices"
 	"strconv"
@@ -31,7 +32,16 @@ import (
 // instance's login directory an alias decides whose account a login lands
 // in (an alias like newhire@ on an admin's account would put the new hire
 // into it), so aliases are changed only by the operator, on the server.
-var setProps = []string{"memberGroupIds", "quotas"}
+var setProps = []string{"memberGroupIds", "quotas", "permissions"}
+
+// Mail logins on and off (admin_suspend / admin_resume): an account's
+// permissions are only ever set to one of these, whole and alone (the mail
+// server's fork exempts exactly these two, on plain users, from its grant
+// check).
+var (
+	permsActive    = map[string]any{"@type": "Inherit"}
+	permsSuspended = map[string]any{"@type": "Merge", "enabledPermissions": map[string]any{}, "disabledPermissions": map[string]any{"authenticate": true}}
+)
 
 // groupFields: all a new shared mailbox (a Stalwart Group) is created
 // with: no aliases, roles, permissions or quotas (the mail server's fork
@@ -101,6 +111,12 @@ func checkSet(c mcall) error {
 			obj, ok := pv.(map[string]any)
 			if !ok {
 				return fmt.Errorf("x:Account/set: %s only as a whole object", k)
+			}
+			if k == "permissions" {
+				if len(patch) != 1 || !(reflect.DeepEqual(obj, permsActive) || reflect.DeepEqual(obj, permsSuspended)) {
+					return fmt.Errorf("x:Account/set: permissions only alone, and only Inherit or suspended (authenticate off)")
+				}
+				continue
 			}
 			for ok2, ov := range obj {
 				switch k {
