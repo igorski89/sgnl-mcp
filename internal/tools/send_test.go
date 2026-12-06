@@ -423,20 +423,6 @@ func TestSendReportsTheRealOutcome(t *testing.T) {
 	}
 }
 
-// An app not on the trusted list can't send: refused before the person is
-// asked (it might answer the question by itself).
-func TestSendRefusedForUntrustedClient(t *testing.T) {
-	f := newFakeMail()
-	cs := sendSessionWith(t, f, func(context.Context, *mcp.ElicitRequest) (*mcp.ElicitResult, error) {
-		t.Error("asked through an untrusted client")
-		return &mcp.ElicitResult{Action: "accept"}, nil
-	}, false, func(tl *Tools) { tl.ConfirmClients = []string{"sgnl-mcp-claude-code"} })
-	r := send(t, cs)
-	if !r.IsError || !strings.Contains(resultText(r), "isn't trusted yet") || len(f.submissions) != 0 {
-		t.Fatalf("got %q, %d submissions", resultText(r), len(f.submissions))
-	}
-}
-
 // Bcc recipients are sent to, and shown to the person in the question.
 func TestSendBcc(t *testing.T) {
 	f := newFakeMail()

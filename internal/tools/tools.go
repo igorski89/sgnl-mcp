@@ -33,13 +33,6 @@ type Tools struct {
 	// Experiments: off unless named in SGNL_MCP_EXPERIMENTS ("confirm":
 	// confirm_test, which asks the person a question and changes nothing).
 	Experiments map[string]bool
-	// ConfirmClients: the login clients (azp / client_id) whose apps are
-	// trusted to show a confirmation to the person rather than answer it
-	// themselves; others can't send or save to shared spaces. Empty: all.
-	ConfirmClients []string
-	// ConfirmFastOK: trusted clients whose instant answers are accepted
-	// (the person runs them without approvals on purpose).
-	ConfirmFastOK []string
 	// TrashDays: after how many days the mail server empties Trash (0:
 	// unknown); mail_trash tells the person.
 	TrashDays int

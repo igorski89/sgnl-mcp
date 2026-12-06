@@ -31,8 +31,8 @@ type Config struct {
 	// one (e.g. 2025-11-25) is a client that only knows elicitation.
 	Protocol string
 	HTTP     *http.Client
-	// AnswerAfter: how long to "read" a question before answering (the
-	// gateway refuses answers faster than a person; default 2 s).
+	// AnswerAfter: how long to "read" a question before answering
+	// (default: at once).
 	AnswerAfter time.Duration
 	Log         io.Writer
 	Now         func() time.Time
@@ -100,9 +100,6 @@ func (b bearer) RoundTrip(r *http.Request) (*http.Response, error) {
 // expectation.
 func (r *Runner) connect(ctx context.Context, p *person) error {
 	wait := r.cfg.AnswerAfter
-	if wait == 0 {
-		wait = 2 * time.Second
-	}
 	c := mcp.NewClient(&mcp.Implementation{Name: "sgnl-mcp-smoke", Version: "1"}, &mcp.ClientOptions{
 		ElicitationHandler: func(ctx context.Context, req *mcp.ElicitRequest) (*mcp.ElicitResult, error) {
 			p.mu.Lock()

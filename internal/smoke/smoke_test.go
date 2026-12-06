@@ -209,7 +209,7 @@ func runFake(t *testing.T, users map[string]string) (*Runner, error) {
 		return Account{User: user, Login: &Login{Path: writeToken(t, 0o600, rt), TokenURL: u, ClientID: "cli", HTTP: http.DefaultClient}}
 	}
 	return Run(context.Background(), Config{URL: fakeGateway(t, users), Accounts: [2]Account{acct("smoke", "ra"), acct("smoke2", "rb")},
-		Shared: "team@co.example", AnswerAfter: confirm.MinAnswer + 100*time.Millisecond, Now: time.Now})
+		Shared: "team@co.example", Now: time.Now})
 }
 
 func TestRunGuard(t *testing.T) {

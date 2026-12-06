@@ -7,15 +7,15 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
-// confirm asks the person (see package confirm): the same trusted
-// clients and fast-answer rule for every confirmed action.
+// confirm asks the person (see package confirm): the same rule for every
+// confirmed action.
 func (t *Tools) confirm(ctx context.Context, req *mcp.CallToolRequest, message, bind string) (*mcp.CallToolResult, bool, error) {
 	return t.Asker().Ask(ctx, req, message, bind)
 }
 
 // Asker: who may be asked to confirm (shared with the admin endpoint).
 func (t *Tools) Asker() *confirm.Asker {
-	return &confirm.Asker{Clients: t.ConfirmClients, FastOK: t.ConfirmFastOK}
+	return &confirm.Asker{}
 }
 
 // ---- confirm_test (experiment: SGNL_MCP_EXPERIMENTS=confirm)

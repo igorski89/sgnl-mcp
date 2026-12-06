@@ -480,14 +480,13 @@ func TestAnswerBoundToWhatWasShown(t *testing.T) {
 	}
 }
 
-// The same trusted clients as the person's own confirmed actions.
-func TestUntrustedClientCantChange(t *testing.T) {
+// An app that can't show the question changes nothing (the same rule as
+// the person's own confirmed actions).
+func TestAppWithoutDialogsCantChange(t *testing.T) {
 	f, read, write := newFake(t)
-	at := writeTools(read, write)
-	at.Ask = &confirm.Asker{Clients: []string{"some-other-app"}}
-	cs, asked := wsession(t, at, yes)
-	if txt, isErr := call(t, cs, "admin_logout", map[string]any{"username": "hugo"}); !isErr || !strings.Contains(txt, "isn't trusted") {
-		t.Fatalf("untrusted: %q", txt)
+	cs, asked := wsession(t, writeTools(read, write), nil)
+	if txt, isErr := call(t, cs, "admin_logout", map[string]any{"username": "hugo"}); !isErr || !strings.Contains(txt, "can't ask") {
+		t.Fatalf("no dialogs: %q", txt)
 	}
 	if len(*asked) != 0 || len(f.changed()) != 0 {
 		t.Fatal("asked or changed")

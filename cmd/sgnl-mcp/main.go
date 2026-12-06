@@ -33,10 +33,6 @@
 //	                        everyone (an operator sync), so availability_get calls an
 //	                        empty list free, and admin_finish_invite reminds to run the
 //	                        sync; unset: "free, or not shared with you"
-//	SGNL_MCP_CONFIRM_FAST_OK login client ids whose instant "yes" is accepted (an
-//	                        accept under 1.5 s is otherwise refused as the app's own)
-//	SGNL_MCP_CONFIRM_CLIENTS login client ids whose apps may ask the person to confirm
-//	                        (send, shared-space save); others can't do those. Unset: all
 //	SGNL_MCP_PROBES         for aud_check: other apps as name=URL, comma-separated
 //	SGNL_MCP_ADMIN_CLIENT_ID     set: also serve <public host>/admin/mcp, read-only admin tools,
 //	SGNL_MCP_ADMIN_CLIENT_SECRET with this client (client credentials, scope authelia.admin.read)
@@ -245,8 +241,13 @@ func main() {
 	t := &tools.Tools{Auth: gw, JMAP: jmap.New(jmapURL), TZ: env("SGNL_MCP_TZ", "UTC"), Audit: auditStore}
 	t.Access = access
 	t.InternalDomains = list("SGNL_MCP_INTERNAL_DOMAINS")
-	t.ConfirmClients = list("SGNL_MCP_CONFIRM_CLIENTS")
-	t.ConfirmFastOK = list("SGNL_MCP_CONFIRM_FAST_OK")
+	// Removed 2026-12-06: any app that can show the question may ask, and
+	// an answer counts however fast it comes.
+	for _, k := range []string{"SGNL_MCP_CONFIRM_CLIENTS", "SGNL_MCP_CONFIRM_FAST_OK"} {
+		if os.Getenv(k) != "" {
+			slog.Warn("ignored: no longer used", "env", k)
+		}
+	}
 	if d := os.Getenv("SGNL_MCP_TRASH_DAYS"); d != "" {
 		n, err := strconv.Atoi(d)
 		if err != nil || n < 1 {

@@ -178,7 +178,6 @@ Every call through SGNL MCP is recorded: who, which tool, the question the perso
 ## If something goes wrong
 
 - **"these tools are for admins only":** the login server doesn't have you in the admin group (any more).
-- **"isn't trusted yet to ask them":** your AI app can't show SGNL's confirmation reliably. Use Claude Code.
-- **"the answer came back faster than a person can read the question":** your app answered the confirmation by itself, and nothing was done. Ask again and read the question before pressing Accept.
+- **"their app can't ask for it":** your AI app can't show SGNL's confirmation dialogs. Use one that can, such as Claude Code.
 - **"what it shows has changed since":** the person changed between the question and your answer (e.g. another admin edited them). Ask again.
 - **"stopped half-way: done: …":** a multi-step change (finishing an invitation, several groups) failed in the middle. The message says exactly what was done; check with *"Show me …"* and finish by hand.

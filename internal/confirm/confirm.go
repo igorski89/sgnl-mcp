@@ -15,7 +15,6 @@ import (
 	"fmt"
 	"github.com/igorski89/sgnl-mcp/internal/audit"
 	"log/slog"
-	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -25,8 +24,6 @@ import (
 )
 
 var ErrNoConfirm = fmt.Errorf("this needs the person's confirmation, and their app can't ask for it (no MCP elicitation support)")
-
-var ErrUntrustedClient = fmt.Errorf("this needs the person's confirmation, and this AI app isn't trusted yet to ask them (it might answer by itself): use Claude Code, or do it in the app itself (a draft can be sent from the mail app)")
 
 // key signs pending confirmations; new per process, so a restart drops
 // them (the person is simply asked again).
@@ -40,22 +37,15 @@ var key = func() []byte {
 
 const TTL = 10 * time.Minute
 
-// MinAnswer: no person accepts a question faster than this.
-const MinAnswer = 1500 * time.Millisecond
-
 // Now: the clock (a variable for tests).
 var Now = time.Now
 
-// Asker: who may be asked.
-type Asker struct {
-	// Clients: the login clients (azp / client_id) whose apps are trusted
-	// to show a confirmation to the person rather than answer it
-	// themselves; others can't do confirmed actions. Empty: all.
-	Clients []string
-	// FastOK: trusted clients whose instant answers are accepted (the
-	// person runs them without approvals on purpose).
-	FastOK []string
-}
+// Asker: asks the person. Any app that can show the question (MCP
+// elicitation) may ask; there is no list of trusted apps and no minimum
+// answer time (igor, 2026-12-06: an app can lie if it wants to, so the
+// only check is whether it can show dialogs). What is kept: the answer is
+// bound to the exact action the person was shown.
+type Asker struct{}
 
 // state binds an answer to this tool, these exact arguments and this
 // person, until a deadline: an accept can't be replayed for another action.
@@ -106,16 +96,11 @@ func (a *Asker) AskTyped(ctx context.Context, req *mcp.CallToolRequest, message,
 	return a.ask(ctx, req, message, bind, field, want)
 }
 
-// CanAsk: whether this call's app may be asked at all (a trusted client
-// with elicitation), so a tool can say so before checking its input; the
+// CanAsk: whether this call's app can be asked at all (elicitation), so a tool can say so before checking its input; the
 // question itself still goes through Ask.
 func (a *Asker) CanAsk(ctx context.Context, req *mcp.CallToolRequest) error {
 	if req == nil || req.Session == nil || req.Params == nil {
 		return ErrNoConfirm
-	}
-	c, _ := auth.Person(ctx)
-	if len(a.Clients) > 0 && !slices.Contains(a.Clients, c.Client()) {
-		return ErrUntrustedClient
 	}
 	if p := req.Session.InitializeParams(); p == nil || p.Capabilities == nil || p.Capabilities.Elicitation == nil {
 		return ErrNoConfirm
@@ -128,16 +113,11 @@ func (a *Asker) ask(ctx context.Context, req *mcp.CallToolRequest, message, bind
 		_ = audit.Answered(ctx, "", "no-elicitation", -1)
 		return nil, false, ErrNoConfirm
 	}
-	c, _ := auth.Person(ctx)
-	if len(a.Clients) > 0 && !slices.Contains(a.Clients, c.Client()) {
-		slog.Warn("confirmation refused: client not trusted to ask the person", "user", c.Username, "client", c.Client())
-		_ = audit.Answered(ctx, "", "untrusted-client", -1)
-		return nil, false, ErrUntrustedClient
-	}
 	if p := req.Session.InitializeParams(); p == nil || p.Capabilities == nil || p.Capabilities.Elicitation == nil {
 		_ = audit.Answered(ctx, "", "no-elicitation", -1)
 		return nil, false, ErrNoConfirm
 	}
+	c, _ := auth.Person(ctx)
 	who := c.Username
 	bind += "\x00" + field + "\x00" + want
 	if req.Params.InputResponses == nil {
@@ -181,14 +161,6 @@ func (a *Asker) ask(ctx context.Context, req *mcp.CallToolRequest, message, bind
 			slog.Info("person answered", "tool", req.Params.Name, "user", who, "action", action, "outcome", "typed text didn't match")
 			return nil, false, fmt.Errorf("what was typed isn't %q: nothing was done. Ask again if it was a typo", want)
 		}
-	}
-	// A yes faster than anyone can read the question came from the client,
-	// not the person (some clients answer such questions by themselves).
-	// Clients the person runs without approvals on purpose are exempt.
-	if ok && now-asked < MinAnswer.Milliseconds() && !slices.Contains(a.FastOK, c.Client()) {
-		_ = audit.Answered(ctx, dialog, "too-fast", now-asked)
-		slog.Warn("confirmation refused: answered too fast to be a person", "tool", req.Params.Name, "user", who, "client", c.Client(), "ms", now-asked)
-		return nil, false, fmt.Errorf("the answer came back faster than a person can read the question, so the app likely answered by itself: nothing was done. Ask the person to try again and read the question")
 	}
 	slog.Info("person answered", "tool", req.Params.Name, "user", who, "action", action,
 		"outcome", map[bool]string{true: "accepted", false: "declined"}[ok])

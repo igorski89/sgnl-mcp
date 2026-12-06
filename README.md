@@ -104,8 +104,8 @@ Changes to people and groups need a second, separate client,
 `authelia.admin.write`); without it there are no write tools, so writing can be
 switched off on its own. The write tools make only the changes
 `bin/sgnl-id` makes, with the same outcome, and **each one only after the
-admin confirms** in their app (the same trusted clients and fast-answer rule
-as the person's own confirmed actions):
+admin confirms** in their app (the same rule as the person's own confirmed
+actions: any app that can show the question):
 
 | Tool | Does | Refused |
 |---|---|---|
@@ -212,8 +212,8 @@ when older than the retention (`SGNL_MCP_AUDIT_RETAIN_ADMIN`, default
 `365d`; `SGNL_MCP_AUDIT_RETAIN_USER`, default `90d`; purged at start and
 daily). Per call: `called` (who: username, sub, AI app client, session,
 source IP as the proxy saw it; the arguments) → `asked` (the question) →
-`answered` (accept, decline, expired, too fast, typed mismatch, untrusted
-client…, with the time to answer) → `backend` (each request made: method,
+`answered` (accept, decline, expired, mismatch, typed mismatch, no
+elicitation…, with the time to answer) → `backend` (each request made: method,
 host, path without query, status; JMAP method names) → `done` (outcome,
 error, a summary of the result). Refused callers get rows too (at most 20
 per person per hour). Never tokens, headers or keys.
@@ -406,12 +406,11 @@ only on loopback.
   and version restore each have their own client path; anything written
   where others see it (project space, or a folder the person shares) asks
   first.
-- An accept faster than a person can read (1.5 s) is refused, except for
-  clients in `SGNL_MCP_CONFIRM_FAST_OK` (run without approvals on
-  purpose): some clients answer such questions by themselves.
 - Confirmations are asked of the person through MCP elicitation and bound
   to the exact request; the model only sees the outcome. Clients without
-  elicitation can't do confirmed actions.
+  elicitation can't do confirmed actions. Any app that can show the
+  question may ask. There is no list of trusted apps and no minimum
+  answer time: an app could fake either, so the gateway doesn't try.
 - Mail and file text reaches the model as a person would see it: hidden
   HTML text and invisible characters are dropped.
 - Per person: rate limits per kind of call (read, write, outward); a

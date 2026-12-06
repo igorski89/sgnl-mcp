@@ -25,8 +25,8 @@ type Tools struct {
 	// Write: the gateway's admin write client (scopes authelia.admin.read
 	// and .write). nil: no write tools.
 	Write *Client
-	// Ask: who may be asked to confirm a change (the same trusted clients
-	// as the person's own confirmed actions).
+	// Ask: asks the admin to confirm a change (the same rule as the
+	// person's own confirmed actions).
 	Ask *confirm.Asker
 	// Instance: the operator's name for this instance (bin/sgnl-* --instance),
 	// shown in hints that point at the operator's tools. "": a placeholder.

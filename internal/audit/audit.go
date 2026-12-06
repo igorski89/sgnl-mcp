@@ -410,7 +410,8 @@ func Asked(ctx context.Context, dialog, text string) {
 }
 
 // Answered: what came back: accept, decline, cancel, expired, mismatch
-// (state), too-fast, typed-mismatch, untrusted-client, no-elicitation.
+// (state), typed-mismatch, no-elicitation. (Older rows may also say
+// too-fast or untrusted-client: checks removed 2026-12-06.)
 // An error means an accepted change must not go on.
 func Answered(ctx context.Context, dialog, outcome string, ms int64) error {
 	c := From(ctx)

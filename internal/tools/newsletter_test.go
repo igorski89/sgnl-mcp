@@ -126,13 +126,11 @@ func answerAs(action string, asked *[]string) elicitFn {
 }
 
 // Every newsletter change but a draft or a new template needs the
-// person's yes: an app that can't ask gets reads and drafts only.
-func TestNewsletterUntrustedAppGetsReadsAndDrafts(t *testing.T) {
+// person's yes: an app that can't show the question (no elicitation)
+// gets reads and drafts only.
+func TestNewsletterAppWithoutDialogsGetsReadsAndDrafts(t *testing.T) {
 	f := &fakeListmonk{}
-	cs := newsSession(t, f, func(context.Context, *mcp.ElicitRequest) (*mcp.ElicitResult, error) {
-		t.Error("asked through an untrusted app")
-		return &mcp.ElicitResult{Action: "accept"}, nil
-	}, func(tl *Tools) { tl.ConfirmClients = []string{"sgnl-mcp-claude-code"} })
+	cs := newsSession(t, f, nil, nil)
 	if txt, isErr := call(t, cs, "newsletter_lists", nil); isErr || strings.Contains(txt, "​") || !strings.Contains(txt, "written by others") {
 		t.Errorf("lists: %s", txt)
 	}
@@ -174,7 +172,7 @@ func TestNewsletterUntrustedAppGetsReadsAndDrafts(t *testing.T) {
 			continue
 		}
 		asked++
-		if txt, isErr := call(t, cs, tool.Name, a); !isErr || !strings.Contains(txt, "isn't trusted yet") {
+		if txt, isErr := call(t, cs, tool.Name, a); !isErr || !strings.Contains(txt, "can't ask") {
 			t.Errorf("%s: %v %s", tool.Name, isErr, txt)
 		}
 	}
