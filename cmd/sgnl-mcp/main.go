@@ -19,6 +19,9 @@
 //	SGNL_MCP_NEWSLETTER_URL the newsletter app (listmonk, the fork that takes login-server
 //	                        tokens), e.g. http://listmonk:9000: the newsletter_* tools
 //	SGNL_MCP_NEWSLETTER_AUDIENCE its audience at the issuer (required with the URL)
+//	SGNL_MCP_SYNC_GROUP     with the admin write client and the newsletter app: whose
+//	                        listmonk accounts admin_sync keeps (default sgnl_users)
+//	SGNL_MCP_NEWSLETTER_ROLE the listmonk user role new accounts get (default "Super Admin")
 //	SGNL_MCP_TZ             the instance's time zone (IANA, default UTC): "today", new events
 //	SGNL_MCP_EXPERIMENTS    comma-separated experiments to switch on (confirm, audcheck)
 //	SGNL_MCP_ALLOW_USERS    who may use it: usernames or email addresses, comma-separated
@@ -389,6 +392,13 @@ func main() {
 				slog.Warn("sgnl-mcp: SGNL_MCP_ADMIN_USER_DOMAIN not set: no admin_invite or admin_finish_invite")
 			}
 			what += "; changes to people and groups (invite, groups, set-up link, log out, disable), each only after the admin confirms in their app"
+			if t.News != nil {
+				// The newsletter app's accounts follow the login server, changed
+				// as the calling admin (their own exchanged token).
+				at.News, at.NewsToken = t.News, gw.NewsletterToken
+				at.SyncGroup, at.NewsRole = os.Getenv("SGNL_MCP_SYNC_GROUP"), os.Getenv("SGNL_MCP_NEWSLETTER_ROLE")
+				what += "; the newsletter app's accounts follow the login server (admin_sync, and by itself after each change)"
+			}
 		}
 		as := mcp.NewServer(&mcp.Implementation{Name: "sgnl-mcp-admin", Title: label + " admin", Version: version,
 			Description: label + ": admin tools (accounts, groups, logins) of this SGNL instance"},

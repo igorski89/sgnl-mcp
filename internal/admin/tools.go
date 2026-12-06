@@ -14,6 +14,7 @@ import (
 
 	"github.com/igorski89/sgnl-mcp/internal/auth"
 	"github.com/igorski89/sgnl-mcp/internal/confirm"
+	"github.com/igorski89/sgnl-mcp/internal/listmonk"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
@@ -62,6 +63,14 @@ type Tools struct {
 	// FreeBusyShared: the instance shares everyone's free/busy by an
 	// operator sync; finishing an invitation reminds to run it.
 	FreeBusyShared bool
+	// News: the newsletter app (listmonk), whose accounts follow the login
+	// server (sync.go), changed as the calling admin with NewsToken. nil: no
+	// admin_sync and no sync after changes.
+	News      *listmonk.Client
+	NewsToken func(ctx context.Context) (string, error)
+	// SyncGroup: whose accounts the apps get (default sgnl_users); NewsRole:
+	// the listmonk user role new accounts get (default "Super Admin").
+	SyncGroup, NewsRole string
 	// GroupApps: what the instance's own groups open, shown when someone
 	// is added or removed (SGNL's own groups are built in).
 	GroupApps map[string]string
@@ -166,6 +175,10 @@ func (t *Tools) Register(s *mcp.Server) {
 		Description: "Disable a person's account: they lose every login now (every session and token of the login server ends; app passwords in mail, Forgejo and the file app stay until the full suspend); nothing is deleted. The admin must type the username to confirm. Not yourself." + asks}, t.disable)
 	add(t, s, &mcp.Tool{Name: "admin_enable", Annotations: w,
 		Description: "Enable a disabled account again." + asks}, t.enable)
+	if t.News != nil {
+		add(t, s, &mcp.Tool{Name: "admin_sync", Annotations: d,
+			Description: "Match the newsletter app's (listmonk) accounts to the login server: everyone in " + t.syncGroup() + " gets an account (matched by email, password login off), its status follows their login, and accounts of people no longer in the group are disabled (never deleted; API users never touched). Default: a dry run listing the changes; apply=true makes them after the admin confirms the list. Admin changes to people and groups run the adding part by themselves." + asks}, t.sync)
+	}
 }
 
 func ptr[T any](v T) *T { return &v }

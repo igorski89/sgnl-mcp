@@ -59,6 +59,15 @@ var allowed = []route{
 	r("POST", "/api/tx"),
 }
 
+// adminAllowed: the admin endpoint's account sync, as the calling admin:
+// listmonk users are listed, created and changed (status), never deleted;
+// roles are only read. Kept apart from allowed, so the person's newsletter
+// tools can never reach users or roles.
+var adminAllowed = []route{
+	r("GET", "/api/users"), r("POST", "/api/users"), r("PUT", "/api/users/:id"),
+	r("GET", "/api/roles/users"),
+}
+
 // forbiddenQuery: parameters never sent: "everything" (bulk forms).
 var forbiddenQuery = []string{"all"}
 
@@ -83,7 +92,16 @@ var ErrNoAccount = errors.New("you have no newsletter (listmonk) account that ca
 // Call: one allowed call with the person's token; out (if not nil) gets
 // the answer's "data". query values are sent as given (per_page clamped).
 func (c *Client) Call(ctx context.Context, token, method, path string, q url.Values, body, out any) error {
-	if !permitted(method, path) {
+	return c.call(ctx, allowed, token, method, path, q, body, out)
+}
+
+// Admin: as Call, for the admin endpoint's account sync (adminAllowed only).
+func (c *Client) Admin(ctx context.Context, token, method, path string, body, out any) error {
+	return c.call(ctx, adminAllowed, token, method, path, url.Values{}, body, out)
+}
+
+func (c *Client) call(ctx context.Context, routes []route, token, method, path string, q url.Values, body, out any) error {
+	if !permitted(routes, method, path) {
 		return fmt.Errorf("listmonk: %s %s is not allowed", method, path)
 	}
 	if path == "/api/subscribers" && q.Has("query") {
@@ -158,8 +176,8 @@ func (c *Client) Call(ctx context.Context, token, method, path string, q url.Val
 	return json.Unmarshal(env.Data, out)
 }
 
-func permitted(method, path string) bool {
-	return slices.ContainsFunc(allowed, func(x route) bool { return x.method == method && x.re.MatchString(path) })
+func permitted(routes []route, method, path string) bool {
+	return slices.ContainsFunc(routes, func(x route) bool { return x.method == method && x.re.MatchString(path) })
 }
 
 // Path: a route with its numeric id filled in.
@@ -301,6 +319,75 @@ func nonNil(s []string) []string {
 		return []string{}
 	}
 	return s
+}
+
+// User: a listmonk login (type user) or API user (type api). A PUT
+// writes every field: role, list role and password login are sent back as
+// stored, or listmonk resets them.
+type User struct {
+	ID            int     `json:"id"`
+	Username      string  `json:"username"`
+	Email         *string `json:"email"`
+	Name          string  `json:"name"`
+	Type          string  `json:"type"`   // user | api
+	Status        string  `json:"status"` // enabled | disabled
+	PasswordLogin bool    `json:"password_login"`
+	UserRoleID    int     `json:"user_role_id,omitempty"`
+	ListRoleID    *int    `json:"list_role_id,omitempty"`
+	UserRole      struct {
+		ID   int    `json:"id"`
+		Name string `json:"name"`
+	} `json:"user_role"`
+	ListRole *struct {
+		ID int `json:"id"`
+	} `json:"list_role"`
+}
+
+// roles: the user role and list role ids (listmonk sends both flat and
+// nested; either may be missing).
+func (u User) roles() (user int, list *int) {
+	user = u.UserRoleID
+	if user == 0 {
+		user = u.UserRole.ID
+	}
+	list = u.ListRoleID
+	if list == nil && u.ListRole != nil && u.ListRole.ID > 0 {
+		id := u.ListRole.ID
+		list = &id
+	}
+	return user, list
+}
+
+// Mail: the user's email, lowercase ("" for none).
+func (u User) Mail() string {
+	if u.Email == nil {
+		return ""
+	}
+	return strings.ToLower(strings.TrimSpace(*u.Email))
+}
+
+// WithStatus: the PUT body that changes only the status.
+func (u User) WithStatus(status string) map[string]any {
+	role, list := u.roles()
+	w := map[string]any{"username": u.Username, "email": u.Mail(), "name": u.Name, "type": u.Type,
+		"status": status, "password_login": u.PasswordLogin, "user_role_id": role}
+	if list != nil {
+		w["list_role_id"] = *list
+	}
+	return w
+}
+
+// HasRole: whether the user's role is known (a PUT without it would be
+// refused for the last super admin, or reset the role).
+func (u User) HasRole() bool {
+	role, _ := u.roles()
+	return role > 0
+}
+
+// Role: a user role.
+type Role struct {
+	ID   int    `json:"id"`
+	Name string `json:"name"`
 }
 
 type Template struct {

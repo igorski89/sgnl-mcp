@@ -2,6 +2,7 @@ package listmonk
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"net/http"
 	"net/http/httptest"
@@ -74,5 +75,56 @@ func TestNoAccount(t *testing.T) {
 	err = New(srv2.URL).Call(context.Background(), "t", "POST", "/api/campaigns", url.Values{}, map[string]any{}, nil)
 	if err == nil || !strings.Contains(err.Error(), "400: Invalid list IDs.") {
 		t.Errorf("%v", err)
+	}
+}
+
+// The newsletter tools never reach users or roles; the admin sync reaches
+// only them, and never deletes.
+func TestAdminRoutesApart(t *testing.T) {
+	var got []string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		got = append(got, r.Method+" "+r.URL.Path)
+		w.Write([]byte(`{"data":[]}`))
+	}))
+	defer srv.Close()
+	c := New(srv.URL)
+	ctx := context.Background()
+	for _, x := range [][2]string{{"GET", "/api/users"}, {"POST", "/api/users"}, {"PUT", "/api/users/3"}, {"GET", "/api/roles/users"}} {
+		if err := c.Call(ctx, "t", x[0], x[1], url.Values{}, nil, nil); err == nil {
+			t.Errorf("newsletter tools reach %s %s", x[0], x[1])
+		}
+		if err := c.Admin(ctx, "t", x[0], x[1], nil, nil); err != nil {
+			t.Errorf("admin sync can't reach %s %s: %v", x[0], x[1], err)
+		}
+	}
+	for _, x := range [][2]string{{"DELETE", "/api/users/3"}, {"DELETE", "/api/users"}, {"POST", "/api/roles/users"},
+		{"PUT", "/api/roles/users/1"}, {"GET", "/api/lists"}, {"PUT", "/api/users/3/twofa"}} {
+		if err := c.Admin(ctx, "t", x[0], x[1], nil, nil); err == nil {
+			t.Errorf("admin sync reaches %s %s", x[0], x[1])
+		}
+	}
+	if len(got) != 4 {
+		t.Errorf("calls: %v", got)
+	}
+}
+
+// A status change sends back the stored role, list role and password login.
+func TestUserWithStatus(t *testing.T) {
+	var u User
+	json.Unmarshal([]byte(`{"id":3,"username":"anna","email":"Anna@Co.example","name":"Anna","type":"user","status":"enabled",
+		"password_login":true,"list_role_id":4,"user_role":{"id":1,"name":"Super Admin"}}`), &u)
+	b, _ := json.Marshal(u.WithStatus("disabled"))
+	if string(b) != `{"email":"anna@co.example","list_role_id":4,"name":"Anna","password_login":true,"status":"disabled","type":"user","user_role_id":1,"username":"anna"}` {
+		t.Errorf("%s", b)
+	}
+	// As listmonk sends it: flat ids and nested objects; either alone works.
+	var v User
+	json.Unmarshal([]byte(`{"id":4,"username":"bo","email":"bo@co.example","type":"user","status":"enabled",
+		"user_role_id":2,"user_role":{"id":2,"name":"Editor"},"list_role":{"id":7,"name":"L","lists":[]}}`), &v)
+	if w := v.WithStatus("disabled"); w["user_role_id"] != 2 || w["list_role_id"] != 7 || !v.HasRole() {
+		t.Errorf("%v", w)
+	}
+	if (User{}).HasRole() {
+		t.Error("no role known, yet HasRole")
 	}
 }

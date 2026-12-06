@@ -116,9 +116,16 @@ actions: any app that can show the question):
 | `admin_setup_email` | a set-up link to the address on file (24 h) | disabled accounts |
 | `admin_logout` | ends all their sessions and tokens | yourself |
 | `admin_disable` / `admin_enable` | disable ends every session and token; **the admin types the username** to confirm | disabling yourself |
+| `admin_sync` | the newsletter app's (listmonk) accounts follow the login server: everyone in `sgnl_users` (`SGNL_MCP_SYNC_GROUP`) with an email gets one (matched by email, role `SGNL_MCP_NEWSLETTER_ROLE`, default Super Admin, password login off), its status follows their login, accounts of people no longer in the group are disabled. Dry run by default; `apply` asks with the whole list | a login-server answer with more than 25% fewer people than the app has enabled |
 
 `admin_invite` and `admin_finish_invite` exist only with
-`SGNL_MCP_ADMIN_USER_DOMAIN`. The mailbox itself and the password manager
+`SGNL_MCP_ADMIN_USER_DOMAIN`. `admin_sync` exists with the newsletter app
+(`SGNL_MCP_NEWSLETTER_URL`) and acts as the calling admin (their own
+exchanged token, so listmonk shows who; no stored key; users and roles
+only, never deleted). After finish-invite, group, disable and enable
+changes the sync runs by itself, but only adds and follows the login's
+status; disabling people who left the group is left to `admin_sync`. A
+failed sync is reported in the result and never undoes the change. The mailbox itself and the password manager
 aren't touched: group results say to run `bin/sgnl-vault-sync`. Never:
 deleting people, passwords or passkeys, lockouts.
 

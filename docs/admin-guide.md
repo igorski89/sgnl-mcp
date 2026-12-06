@@ -63,7 +63,8 @@ Keep it separate from your everyday connection, and connect it only when you nee
    - The mailbox itself isn't made here: ask whoever runs the instance to add it.
 2. Tell her on another channel (phone, in person) to expect the email.
 3. **Finish:** once she has set a password and a passkey: *"Finish Anna's invitation, with the developers group."* It's refused until both are set. It then sets her company address and gives her access to the apps (`sgnl_users`) plus the groups you name.
-4. **Password manager (and, where the instance shares free/busy by default, calendar free/busy):** these follow only after whoever runs the instance runs their sync. Each result reminds you.
+4. **Newsletter app:** her listmonk account is made by itself when you finish (the result's *sync* line says so).
+5. **Password manager (and, where the instance shares free/busy by default, calendar free/busy):** these follow only after whoever runs the instance runs their sync. Each result reminds you.
 
 If the link expired or got lost: *"Send Anna a new set-up link."*
 
@@ -76,6 +77,16 @@ If the link expired or got lost: *"Send Anna a new set-up link."*
 The confirmation lists what each group opens (or what they lose). Adding someone to the admin group says **ADMIN RIGHTS** first. Removing someone from `sgnl_users` says they lose **every** app.
 
 You can't remove *yourself* from the admin group or from `sgnl_users`, so nobody locks themselves out by accident. Ask another admin.
+
+### Newsletter accounts
+
+Everyone in `sgnl_users` has a newsletter (listmonk) account, matched by email, and it's enabled while their login is. After each change to people or groups this happens by itself; it only adds accounts and follows the login, it never disables someone for leaving the group.
+
+> "Check the newsletter accounts." (a dry run: what would change)
+>
+> "Sync the newsletter accounts." (the same, then the change after you confirm the list)
+
+This is also where accounts of people no longer in `sgnl_users` get disabled (never deleted). If the login server suddenly lists far fewer people (more than a quarter fewer than the newsletter app has enabled), nothing is changed. You need a newsletter account yourself: the changes are made as you.
 
 ### Someone left, or an account looks compromised
 

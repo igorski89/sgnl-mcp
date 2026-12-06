@@ -3,9 +3,9 @@ package admin
 import (
 	"context"
 	"encoding/json"
+	"maps"
 	"net/http"
 	"net/http/httptest"
-	"os"
 	"slices"
 	"strings"
 	"sync"
@@ -17,20 +17,6 @@ import (
 	mcpauth "github.com/modelcontextprotocol/go-sdk/auth"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
-
-// Tests answer at once; each look at the clock moves it 2 s, so an answer
-// counts as a person's.
-func TestMain(m *testing.M) {
-	var mu sync.Mutex
-	now := time.Now()
-	confirm.Now = func() time.Time {
-		mu.Lock()
-		defer mu.Unlock()
-		now = now.Add(2 * time.Second)
-		return now
-	}
-	os.Exit(m.Run())
-}
 
 // fakeLogin: the login server's admin API with state, both clients, and
 // a record of every change.
@@ -80,6 +66,13 @@ func newFake(t *testing.T) (*fakeLogin, *Client, *Client) {
 		}
 		return u
 	}
+	mux.HandleFunc("GET /api/admin/users", auth(false, func(w http.ResponseWriter, r *http.Request) {
+		var us []apiUser
+		for _, n := range slices.Sorted(maps.Keys(f.users)) {
+			us = append(us, *f.users[n])
+		}
+		json.NewEncoder(w).Encode(map[string]any{"users": us})
+	}))
 	mux.HandleFunc("GET /api/admin/users/{u}", auth(false, func(w http.ResponseWriter, r *http.Request) {
 		if u := user(w, r); u != nil {
 			json.NewEncoder(w).Encode(u)
