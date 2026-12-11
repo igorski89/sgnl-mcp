@@ -1,7 +1,7 @@
 # sgnl-mcp: one static binary on a minimal, non-root base image.
 # The build stage runs on the builder's own platform and cross-compiles for
 # the target one (linux/amd64, linux/arm64): no emulation needed.
-FROM --platform=$BUILDPLATFORM golang:1.27.4 AS build
+FROM --platform=$BUILDPLATFORM golang:1.27.5 AS build
 ARG TARGETOS TARGETARCH
 WORKDIR /src
 COPY go.mod go.sum ./
