@@ -170,7 +170,7 @@ func (t *Tools) Register(s *mcp.Server) {
 	}
 	if t.UserDomain != "" {
 		add(t, s, &mcp.Tool{Name: "admin_invite", Annotations: &mcp.ToolAnnotations{DestructiveHint: ptr(false), OpenWorldHint: ptr(true)},
-			Description: "Invite a new person: creates their login (group sgnl_invited only: no app yet) and emails a set-up link (password + passkey) to an address they can read now, usually a personal one. Afterwards: admin_finish_invite. Their company mailbox isn't created here." + asks}, t.invite)
+			Description: "Invite a new person: creates their login (group sgnl_invited only: no app yet) and emails a set-up link (password + passkey) to an address they can read now, usually a personal one. Afterwards: admin_finish_invite. Their company mailbox isn't created here." + t.inviteNoMail() + asks}, t.invite)
 		add(t, s, &mcp.Tool{Name: "admin_finish_invite", Annotations: w,
 			Description: "End an invitation once the person has set a password and a passkey: sets their company address and gives them sgnl_users (all apps) plus the groups named." + asks}, t.finishInvite)
 	}
@@ -241,6 +241,15 @@ func (t *Tools) offboardingWhat() string {
 		s += "; systems the gateway can't see (" + strings.Join(blind, ", ") + ") are always NOT CHECKED"
 	}
 	return s + "." + t.skippedNote() + " Changes nothing."
+}
+
+// inviteNoMail: without a mail server here, the company address is a
+// mailbox elsewhere that may already be readable.
+func (t *Tools) inviteNoMail() string {
+	if t.has(AppMail) {
+		return ""
+	}
+	return " No mail server on this instance: the company's mail is hosted elsewhere, so their company address is fine for the link if their mailbox there already exists."
 }
 
 // skippedNote: in descriptions, the apps not on this instance.

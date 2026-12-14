@@ -63,7 +63,11 @@ func (t *Tools) suspendNote() string {
 	if len(c) == 0 {
 		return ""
 	}
-	return joinAnd(c) + " still work: for someone leaving, use admin_suspend (all " + numWord[len(c)+1] + " places)."
+	places := "all " + numWord[len(c)+1] + " places"
+	if len(c) == 1 {
+		places = "both places"
+	}
+	return joinAnd(c) + " still work: for someone leaving, use admin_suspend (" + places + ")."
 }
 
 // vaultNote: what's left for the password manager after a change.
@@ -361,6 +365,14 @@ func (t *Tools) invite(ctx context.Context, req *mcp.CallToolRequest, in InviteI
 			t.mailboxNote(future)}, nil
 }
 
+// finishMailNote: without a mail server here, where their mailbox is.
+func (t *Tools) finishMailNote(email string) string {
+	if t.has(AppMail) {
+		return ""
+	}
+	return "Their company mailbox (" + email + ") is where the company's mail is hosted (no mail server on this instance): make sure it exists there. "
+}
+
 // mailboxNote: where the invited person's company mailbox comes from.
 func (t *Tools) mailboxNote(future string) string {
 	if !t.has(AppMail) {
@@ -436,7 +448,7 @@ func (t *Tools) finishInvite(ctx context.Context, req *mcp.CallToolRequest, in F
 		return nil, ChangeOut{}, partial(done, err)
 	}
 	return nil, ChangeOut{Done: "set-up finished", Username: in.Username, Email: email, Groups: t.groupsNow(ctx, in.Username), Apps: t.appsOf(add),
-		Note: strings.TrimSpace("Done with the person's confirmation. Tell them they can use the apps now. " + t.vaultNote() + t.freeBusyNote()), Sync: t.autoSync(ctx)}, nil
+		Note: strings.TrimSpace("Done with the person's confirmation. Tell them they can use the apps now. " + t.finishMailNote(email) + t.vaultNote() + t.freeBusyNote()), Sync: t.autoSync(ctx)}, nil
 }
 
 // ---- admin_group_add / admin_group_remove

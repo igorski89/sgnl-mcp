@@ -143,3 +143,32 @@ func TestAdminDescriptionsWithoutOtherApps(t *testing.T) {
 	}
 	_ = context.Background
 }
+
+// finish_invite has no mail step: without a mail server it finishes as
+// usual and says where the mailbox is; no free/busy sync reminder.
+func TestFinishInviteWithoutMailServer(t *testing.T) {
+	f, read, write := newFake(t)
+	at := writeTools(read, write)
+	at.FreeBusyShared = true
+	at.Absent = map[string]string{AppMail: NoApp(AppMail)}
+	cs, _ := wsession(t, at, yes)
+	f.users["anna"].Credentials = []string{"password", "webauthn"}
+	txt, isErr := call(t, cs, "admin_finish_invite", map[string]any{"username": "anna"})
+	if isErr || !strings.Contains(txt, `"done":"set-up finished"`) || !strings.Contains(txt, "anna@co.example) is where the company's mail is hosted") ||
+		strings.Contains(txt, "freebusy") {
+		t.Fatalf("finish: %q", txt)
+	}
+	if d := string(toolsJSON(t, at)); !strings.Contains(d, "their company address is fine for the link") {
+		t.Error("admin_invite's description doesn't say the company address is fine")
+	}
+}
+
+func TestSuspendNoteCountsPlaces(t *testing.T) {
+	at := &Tools{Absent: map[string]string{AppMail: NoApp(AppMail), AppFiles: NoApp(AppFiles)}}
+	if n := at.suspendNote(); n != "Forgejo git tokens still work: for someone leaving, use admin_suspend (both places)." {
+		t.Error(n)
+	}
+	if n := (&Tools{}).suspendNote(); n != "Mail app passwords, Forgejo git tokens and OpenCloud app tokens still work: for someone leaving, use admin_suspend (all four places)." {
+		t.Error(n)
+	}
+}
