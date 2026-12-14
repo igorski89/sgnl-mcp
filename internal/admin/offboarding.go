@@ -26,6 +26,7 @@ const (
 	stFound   = "found"
 	stNothing = "checked, nothing"
 	stNot     = "NOT CHECKED"
+	stSkip    = "not on this instance"
 )
 
 type OffboardingIn struct {
@@ -56,6 +57,11 @@ var reUsername = regexp.MustCompile(`^[a-z][a-z0-9._-]{1,63}$`)
 
 func (c *Check) finish() {
 	switch {
+	case c.State == stSkip:
+		c.Line = stSkip + " (" + c.Reason + ")"
+		if c.How != "" {
+			c.Line += ", " + c.How
+		}
 	case c.State == stNot:
 		c.Line = stNot + " (" + c.Reason + "), " + c.How
 		if len(c.Info) > 0 {
@@ -78,6 +84,11 @@ func (c *Check) finish() {
 
 func notChecked(section, why, how string) Check {
 	return Check{Section: section, State: stNot, Reason: why, How: how}
+}
+
+// skipped: a section for an app this instance doesn't have.
+func skipped(section, why, how string) Check {
+	return Check{Section: section, State: stSkip, Reason: why, How: how}
 }
 
 // suspendHint: the operator's command that shows (and does) the full
@@ -134,23 +145,33 @@ func (t *Tools) offboarding(ctx context.Context, _ *mcp.CallToolRequest, in Offb
 	for _, k := range []string{"mail", "files", "ai"} {
 		out.Sections = append(out.Sections, results[k]...)
 	}
-	out.Sections = append(out.Sections, t.offForgejo(ctx, user, hint),
-		notChecked("Vaultwarden (password vault membership)", "the gateway has no access to Vaultwarden", "check in Vaultwarden's admin page"),
-		notChecked("listmonk (newsletter access)", "the gateway has no access to listmonk", "check in listmonk's settings (users)"),
-	)
-	sections := 0
+	vault := notChecked("Vaultwarden (password vault membership)", "the gateway has no access to Vaultwarden", "check in Vaultwarden's admin page")
+	if why := t.absent(AppVault); why != "" {
+		vault = skipped(vault.Section, why, "")
+	}
+	news := notChecked("listmonk (newsletter access)", "the gateway has no access to listmonk", "check in listmonk's settings (users)")
+	if why := t.absent(AppNews); why != "" {
+		news = skipped(news.Section, why, "")
+	}
+	out.Sections = append(out.Sections, t.offForgejo(ctx, user, hint), vault, news)
+	sections, skips := 0, 0
 	for i := range out.Sections {
 		c := &out.Sections[i]
 		c.finish()
 		switch c.State {
 		case stNot:
 			out.NotChecked++
+		case stSkip:
+			skips++
 		case stFound:
 			out.Open += len(c.Found)
 			sections++
 		}
 	}
 	out.Summary = fmt.Sprintf("%d open item(s) in %d section(s); %d section(s) NOT CHECKED.", out.Open, sections, out.NotChecked)
+	if skips > 0 {
+		out.Summary += fmt.Sprintf(" %d section(s) skipped: not on this instance.", skips)
+	}
 	if noSuch {
 		out.Summary = "No such person in the login server. " + out.Summary
 	}
@@ -237,6 +258,9 @@ func (t *Tools) offMail(ctx context.Context, user, hint string) []Check {
 	app := notChecked(secApp, "the gateway's mail key can't see another person's app passwords (the mail server shows them only to the account itself)",
 		"the operator lists them with stalwart-cli query AppPassword; they're blocked once mail logins are suspended (see Mail: mailbox and logins)")
 	sieve := notChecked(secSieve, "forwarding and filters live in the person's own account, which the gateway's mail key can't read", "check their filters in the mail server's admin")
+	if why := t.absent(AppMail); why != "" {
+		return []Check{skipped("Mail", why, "check their mailbox, app passwords and forwarding where the company's mail is hosted")}
+	}
 	if t.Mail == nil {
 		why := "the gateway has no mail-server access configured"
 		return []Check{notChecked(secBox, why, hint), notChecked(secShared, why, "see the shared mailboxes' members in the mail server's admin"), app, sieve}
@@ -316,6 +340,9 @@ func (t *Tools) offFiles(ctx context.Context, user string, loginGroups []string,
 		secGroups = "Files: project spaces through groups"
 		secTokens = "Files: app tokens and personal shares"
 	)
+	if why := t.absent(AppFiles); why != "" {
+		return []Check{skipped("Files", why, "")}
+	}
 	tokens := notChecked(secTokens, "the file app shows app tokens and shares only to their owner", "disable the file account ("+hint+" shows its state) to refuse its app tokens")
 	if t.Files == nil {
 		why := "file-app admin isn't on for this gateway"
@@ -411,6 +438,9 @@ func (t *Tools) offFiles(ctx context.Context, user string, loginGroups []string,
 
 func (t *Tools) offForgejo(ctx context.Context, user, hint string) Check {
 	const sec = "Forgejo (web login and git tokens)"
+	if why := t.absent(AppForgejo); why != "" && t.Forgejo == nil {
+		return skipped(sec, why, "")
+	}
 	if t.Forgejo == nil {
 		return notChecked(sec, "the gateway has no access to Forgejo", hint)
 	}

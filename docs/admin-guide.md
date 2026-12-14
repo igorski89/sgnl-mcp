@@ -114,6 +114,8 @@ Neither ends what other apps issued themselves: app passwords for mail apps, git
 - Forgejo is checked when the connection has its key. Some things it can't see, so they're always NOT CHECKED: Vaultwarden, listmonk, mail app passwords, mail filters and forwarding, and file-app tokens and shares.
 - Spaces whose members the file app hides from you (spaces you aren't in) are counted as not checked.
 
+If your instance doesn't run one of these apps, suspend, resume and the checklist **skip** it and say so (for example "no mail server on this instance"). A skipped app isn't a failure. If your company's mail is hosted elsewhere (Google, Microsoft, …), block or check the person's mailbox there.
+
 You can't log out, disable or suspend yourself here.
 
 ## The server's health

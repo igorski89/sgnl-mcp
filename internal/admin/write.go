@@ -41,19 +41,39 @@ var defaultApps = map[string]string{
 // freeBusyNote: where everyone's free/busy is shared by an operator sync,
 // a new person is in it only once the sync has run for them.
 func (t *Tools) freeBusyNote() string {
-	if !t.FreeBusyShared {
+	if !t.FreeBusyShared || !t.has(AppMail) {
 		return ""
 	}
 	return " Calendar free/busy: shared with colleagues only after bin/sgnl-freebusy-sync runs for them (now, and once after their first login); tell whoever runs the instance."
 }
 
 // suspendNote: what logging out or disabling at the login server leaves
-// working (credentials other apps issue themselves).
-const suspendNote = "Mail app passwords, Forgejo git tokens and OpenCloud app tokens still work: for someone leaving, use admin_suspend (all four places)."
+// working (credentials other apps issue themselves), present apps only.
+func (t *Tools) suspendNote() string {
+	var c []string
+	if t.has(AppMail) {
+		c = append(c, "Mail app passwords")
+	}
+	if t.has(AppForgejo) {
+		c = append(c, "Forgejo git tokens")
+	}
+	if t.has(AppFiles) {
+		c = append(c, "OpenCloud app tokens")
+	}
+	if len(c) == 0 {
+		return ""
+	}
+	return joinAnd(c) + " still work: for someone leaving, use admin_suspend (all " + numWord[len(c)+1] + " places)."
+}
 
 // vaultNote: what's left for the password manager after a change.
 func (t *Tools) vaultNote() string {
-	if t.Vault != nil {
+	switch why := t.absent(AppVault); {
+	case why == VaultNotSetUp:
+		return "T" + why[1:] + "."
+	case why != "":
+		return ""
+	case t.Vault != nil:
 		return "Password manager: an owner still confirms new members and sets collections in the vault."
 	}
 	return "Password manager: its members and collections follow the groups only when bin/sgnl-vault-sync runs on an admin's laptop; tell whoever runs the instance."
@@ -296,8 +316,10 @@ func (t *Tools) invite(ctx context.Context, req *mcp.CallToolRequest, in InviteI
 	if err != nil {
 		return nil, ChangeOut{}, err
 	}
+	// Without a mail server here the company's mailboxes are elsewhere
+	// (Google, Microsoft, …): the person may well read that address now.
 	for _, d := range t.domains() {
-		if strings.EqualFold(email, in.Username+"@"+d) {
+		if t.has(AppMail) && strings.EqualFold(email, in.Username+"@"+d) {
 			return nil, ChangeOut{}, fmt.Errorf("%s is the account's own future address: they can't read it before they can log in. Use an address they can read now (a personal one)", email)
 		}
 	}
@@ -336,7 +358,15 @@ func (t *Tools) invite(ctx context.Context, req *mcp.CallToolRequest, in InviteI
 		LinkUntil: link.ExpiresAt,
 		Note: "Created with the person's confirmation, in " + invitedGroup + " only; the set-up link was emailed. " +
 			"Tell them on another channel to expect it. When they have set a password and a passkey: admin_finish_invite. " +
-			"Their company mailbox (" + future + ") isn't made here: it comes from the instance's mail plan (bin/sgnl-add-user)."}, nil
+			t.mailboxNote(future)}, nil
+}
+
+// mailboxNote: where the invited person's company mailbox comes from.
+func (t *Tools) mailboxNote(future string) string {
+	if !t.has(AppMail) {
+		return "Their company mailbox (" + future + ") is where the company's mail is hosted (no mail server on this instance): create it there if it doesn't exist yet."
+	}
+	return "Their company mailbox (" + future + ") isn't made here: it comes from the instance's mail plan (bin/sgnl-add-user)."
 }
 
 func firstOf(a, b string) string {
@@ -406,7 +436,7 @@ func (t *Tools) finishInvite(ctx context.Context, req *mcp.CallToolRequest, in F
 		return nil, ChangeOut{}, partial(done, err)
 	}
 	return nil, ChangeOut{Done: "set-up finished", Username: in.Username, Email: email, Groups: t.groupsNow(ctx, in.Username), Apps: t.appsOf(add),
-		Note: "Done with the person's confirmation. Tell them they can use the apps now. " + t.vaultNote() + t.freeBusyNote(), Sync: t.autoSync(ctx)}, nil
+		Note: strings.TrimSpace("Done with the person's confirmation. Tell them they can use the apps now. " + t.vaultNote() + t.freeBusyNote()), Sync: t.autoSync(ctx)}, nil
 }
 
 // ---- admin_group_add / admin_group_remove
@@ -483,7 +513,7 @@ func (t *Tools) groupChange(ctx context.Context, req *mcp.CallToolRequest, in Gr
 	}
 	d := map[bool]string{true: "added to " + strings.Join(change, ", "), false: "removed from " + strings.Join(change, ", ")}[add]
 	return nil, ChangeOut{Done: d, Username: in.Username, Groups: t.groupsNow(ctx, in.Username), Apps: t.appsOf(change),
-		Note: "Done with the person's confirmation; it applies at their next login to each app. " + t.vaultNote(), Sync: t.autoSync(ctx)}, nil
+		Note: strings.TrimSpace("Done with the person's confirmation; it applies at their next login to each app. " + t.vaultNote()), Sync: t.autoSync(ctx)}, nil
 }
 
 // ---- admin_group_create
@@ -584,7 +614,7 @@ func (t *Tools) logout(ctx context.Context, req *mcp.CallToolRequest, in UserOnl
 		return nil, ChangeOut{}, err
 	}
 	return nil, ChangeOut{Done: "all sessions and tokens ended", Username: in.Username,
-		Note: "Done with the person's confirmation. Apps that keep their own session may stay open until it runs out. " + suspendNote}, nil
+		Note: "Done with the person's confirmation. Apps that keep their own session may stay open until it runs out. " + t.suspendNote()}, nil
 }
 
 // ---- admin_disable / admin_enable
@@ -600,7 +630,7 @@ func (t *Tools) disable(ctx context.Context, req *mcp.CallToolRequest, in UserOn
 	if u.Disabled {
 		return nil, ChangeOut{}, fmt.Errorf("%s is already disabled", in.Username)
 	}
-	q := fmt.Sprintf("Disable %s? They lose EVERY login now.\n\nEvery session and token of the login server ends and they can't log in until enabled again (admin_enable). App passwords in mail, Forgejo and the file app keep working: admin_suspend stops those too. Nothing of theirs is deleted.\n\nType their username, %s, to confirm.", in.Username, in.Username)
+	q := fmt.Sprintf("Disable %s? They lose EVERY login now.\n\nEvery session and token of the login server ends and they can't log in until enabled again (admin_enable). %sNothing of theirs is deleted.\n\nType their username, %s, to confirm.", in.Username, t.appPasswordsLine(), in.Username)
 	res, ok, err := t.Ask.AskTyped(ctx, req, q, u.bind(), "username", in.Username)
 	if err != nil || res != nil {
 		return res, ChangeOut{}, err
@@ -612,7 +642,7 @@ func (t *Tools) disable(ctx context.Context, req *mcp.CallToolRequest, in UserOn
 		return nil, ChangeOut{}, err
 	}
 	return nil, ChangeOut{Done: "disabled (every session and token ended)", Username: in.Username,
-		Note: "Done with the person's confirmation. " + suspendNote + " " + t.vaultNote(), Sync: t.autoSync(ctx)}, nil
+		Note: strings.Join(slices.DeleteFunc([]string{"Done with the person's confirmation.", t.suspendNote(), t.vaultNote()}, func(s string) bool { return s == "" }), " "), Sync: t.autoSync(ctx)}, nil
 }
 
 func (t *Tools) enable(ctx context.Context, req *mcp.CallToolRequest, in UserOnlyIn) (*mcp.CallToolResult, ChangeOut, error) {
@@ -623,8 +653,8 @@ func (t *Tools) enable(ctx context.Context, req *mcp.CallToolRequest, in UserOnl
 	if !u.Disabled {
 		return nil, ChangeOut{}, fmt.Errorf("%s isn't disabled", in.Username)
 	}
-	q := fmt.Sprintf("Enable %s again?\n\nThey can log in again with their own password and passkey, with their groups as before: %s. (If they were suspended, admin_resume also unblocks mail, Forgejo and the file app.)", in.Username,
-		strings.Join(u.out(false).Groups, ", "))
+	q := fmt.Sprintf("Enable %s again?\n\nThey can log in again with their own password and passkey, with their groups as before: %s.%s", in.Username,
+		strings.Join(u.out(false).Groups, ", "), t.resumeLine())
 	res, ok, err := t.Ask.Ask(ctx, req, q, u.bind())
 	if err != nil || res != nil {
 		return res, ChangeOut{}, err
@@ -635,6 +665,22 @@ func (t *Tools) enable(ctx context.Context, req *mcp.CallToolRequest, in UserOnl
 	if err := t.Write.send(ctx, "PATCH", "/users/"+esc(in.Username), map[string]any{"disabled": false}, nil, false); err != nil {
 		return nil, ChangeOut{}, err
 	}
-	return nil, ChangeOut{Done: "enabled", Username: in.Username, Groups: u.out(false).Groups, Note: "Done with the person's confirmation. " + t.vaultNote(),
+	return nil, ChangeOut{Done: "enabled", Username: in.Username, Groups: u.out(false).Groups, Note: strings.TrimSpace("Done with the person's confirmation. " + t.vaultNote()),
 		Sync: t.autoSync(ctx)}, nil
+}
+
+// appPasswordsLine: in the disable question, what keeps working.
+func (t *Tools) appPasswordsLine() string {
+	if a := t.tokenApps(); len(a) > 0 {
+		return "App passwords in " + joinAnd(a) + " keep working: admin_suspend stops those too. "
+	}
+	return ""
+}
+
+// resumeLine: in the enable question, what admin_resume also unblocks.
+func (t *Tools) resumeLine() string {
+	if a := t.tokenApps(); len(a) > 0 {
+		return " (If they were suspended, admin_resume also unblocks " + joinAnd(a) + ".)"
+	}
+	return ""
 }

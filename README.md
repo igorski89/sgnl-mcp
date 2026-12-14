@@ -303,9 +303,24 @@ per person per hour). Never tokens, headers or keys.
 go run ./cmd/sgnl-mcp
 ```
 
-with `SGNL_MCP_LABEL`, `SGNL_MCP_ISSUER`, `SGNL_MCP_CLIENT_SECRET`,
-`SGNL_MCP_JMAP_URL` (and optionally `SGNL_MCP_OPENCLOUD_URL`, `SGNL_MCP_PUBLIC_URL`, `SGNL_MCP_ADDR`,
-`SGNL_MCP_CLIENT_ID`) set; see `cmd/sgnl-mcp/main.go`. The login server
+with `SGNL_MCP_LABEL`, `SGNL_MCP_ISSUER` and `SGNL_MCP_CLIENT_SECRET` set,
+plus the URL of each app the instance runs (`SGNL_MCP_JMAP_URL` for the mail
+server, `SGNL_MCP_OPENCLOUD_URL`, …) and optionally `SGNL_MCP_PUBLIC_URL`,
+`SGNL_MCP_ADDR` and `SGNL_MCP_CLIENT_ID`; see `cmd/sgnl-mcp/main.go`.
+
+Every app is optional, the mail server too. An instance that keeps its
+company mail elsewhere (Google, Microsoft, …) leaves out
+`SGNL_MCP_JMAP_URL`. People then get no mail, calendar, contacts,
+out-of-office, availability or day-overview tools, and admins get no mail
+tools. Leave out every variable of an app the instance doesn't run.
+`admin_suspend`, `admin_resume` and `admin_offboarding` then skip that app
+and say so ("no mail server on this instance"). A skip isn't a failure.
+One exception: with a mail server but no Stalwart write key, mail stays ✗
+as before. Without a mail server, `admin_invite` accepts the person's
+company address for the set-up link, since that mailbox already exists
+elsewhere. `SGNL_MCP_VAULT_URL` without the organisation's API key starts
+anyway, with a warning, and the vault counts as not set up yet until an
+owner has created the organisation and its key is stored. The login server
 needs a confidential client for the gateway with token exchange
 (impersonation) allowed, and a client for each MCP client (e.g. Claude Code:
 public, PKCE, its access tokens' audience including the gateway's client id).

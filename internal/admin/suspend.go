@@ -50,6 +50,7 @@ type step struct {
 	key    string // the state for the confirmation's binding (no error text)
 	ok     bool   // already as wanted (nothing to do)
 	block  string // can't be changed here: why (a failure in the result)
+	skip   string // not on this instance: why (neither done nor failed)
 	do     func(context.Context) error
 	did    string
 }
@@ -60,6 +61,8 @@ const readTimeout = 8 * time.Second
 
 func (s step) question() string {
 	switch {
+	case s.skip != "":
+		return s.system + ": skipped, " + s.skip
 	case s.block != "":
 		return s.system + ": " + s.now + " — NOT changed here: " + s.block
 	case s.ok:
@@ -85,6 +88,9 @@ func (t *Tools) steps(ctx context.Context, user string, u apiUser, suspend bool)
 			c, cancel := context.WithTimeout(ctx, readTimeout)
 			defer cancel()
 			out[i] = f(c)
+			if out[i].skip != "" {
+				out[i].ok, out[i].key = true, "skipped"
+			}
 			if out[i].key == "" {
 				out[i].key = out[i].now
 				if out[i].block != "" && out[i].now == "unknown" {
@@ -111,6 +117,9 @@ func (t *Tools) loginStep(user string, u apiUser, suspend bool) step {
 func (t *Tools) mailStep(ctx context.Context, user string, suspend bool) step {
 	m := step{system: "Mail"}
 	switch addr := user + "@" + t.UserDomain; {
+	case !t.has(AppMail):
+		m.skip = t.absent(AppMail) + map[bool]string{true: ": block their mailbox where the company's mail is hosted",
+			false: ": if their mailbox was blocked where the company's mail is hosted, unblock it there"}[suspend]
 	case t.MailWrite == nil:
 		m.now, m.block = "unknown", "the gateway has no mail key that may change accounts"
 	case t.UserDomain == "":
@@ -158,7 +167,9 @@ func (t *Tools) mailStep(ctx context.Context, user string, suspend bool) step {
 
 func (t *Tools) forgejoStep(ctx context.Context, user string, suspend bool) step {
 	f := step{system: "Forgejo"}
-	if t.Forgejo == nil {
+	if t.Forgejo == nil && !t.has(AppForgejo) {
+		f.skip = t.absent(AppForgejo)
+	} else if t.Forgejo == nil {
 		f.now, f.block = "unknown", "the gateway has no Forgejo key"
 	} else if fu, err := t.Forgejo.user(ctx, user); err != nil {
 		f.now, f.block = "unknown", short(err.Error())
@@ -175,7 +186,9 @@ func (t *Tools) forgejoStep(ctx context.Context, user string, suspend bool) step
 
 func (t *Tools) filesStep(ctx context.Context, user string, suspend bool) step {
 	d := step{system: "Files"}
-	if t.Drive == nil {
+	if t.Drive == nil && !t.has(AppFiles) {
+		d.skip = t.absent(AppFiles)
+	} else if t.Drive == nil {
 		d.now, d.block = "unknown", "the gateway has no file-app access for admins"
 	} else if fu, err := t.fileAccount(ctx, user); err != nil {
 		d.now, d.block = "unknown", short(err.Error())
@@ -283,12 +296,12 @@ func (t *Tools) suspendResume(ctx context.Context, req *mcp.CallToolRequest, in 
 	var res *mcp.CallToolResult
 	var ok bool
 	if suspend {
-		q := fmt.Sprintf("SUSPEND %s everywhere? They lose every login and app token now.\n\n- %s\n\nNothing is deleted: groups, mailbox, repos and files stay, mail keeps arriving. admin_resume gives it back.\n\nType their username, %s, to confirm.",
-			user, strings.Join(lines, "\n- "), user)
+		q := fmt.Sprintf("SUSPEND %s everywhere? They lose every login and app token now.\n\n- %s\n\nNothing is deleted: %s. admin_resume gives it back.\n\nType their username, %s, to confirm.",
+			user, strings.Join(lines, "\n- "), t.kept(), user)
 		res, ok, err = t.Ask.AskTyped(ctx, req, q, u.bind()+"\n"+strings.Join(keys, "\n"), "username", user)
 	} else {
-		q := fmt.Sprintf("Resume %s: give their access back?\n\n- %s\n\nIf this was a suspected compromise: a new password and passkey first (admin_setup_email), and they replace their mail app passwords and git tokens.",
-			user, strings.Join(lines, "\n- "))
+		q := fmt.Sprintf("Resume %s: give their access back?\n\n- %s\n\nIf this was a suspected compromise: %s.",
+			user, strings.Join(lines, "\n- "), t.compromised("first"))
 		res, ok, err = t.Ask.Ask(ctx, req, q, u.bind()+"\n"+strings.Join(keys, "\n"))
 	}
 	if err != nil || res != nil {
@@ -311,6 +324,8 @@ func (t *Tools) suspendResume(ctx context.Context, req *mcp.CallToolRequest, in 
 	out := SuspendOut{Username: user, Steps: []string{}}
 	for i, s := range steps {
 		switch {
+		case s.skip != "":
+			out.Steps = append(out.Steps, "– "+s.system+": skipped: "+s.skip)
 		case s.block != "":
 			out.Steps = append(out.Steps, "✗ "+s.system+": not changed: "+s.block)
 			out.Failed++
@@ -336,12 +351,56 @@ func (t *Tools) suspendResume(ctx context.Context, req *mcp.CallToolRequest, in 
 	}
 	out.Note = "Done with the admin's confirmation. "
 	if suspend {
-		out.Note += "Mail apps connected right now stay connected until they reconnect. Check with admin_offboarding. " + t.vaultNote()
+		if t.has(AppMail) {
+			out.Note += "Mail apps connected right now stay connected until they reconnect. "
+		}
+		out.Note += "Check with admin_offboarding. " + t.vaultNote()
 	} else {
-		out.Note += "If this was a suspected compromise: a new password and passkey (admin_setup_email), and they replace their mail app passwords and git tokens. " + t.vaultNote()
+		out.Note += "If this was a suspected compromise: " + t.compromised("") + ". " + t.vaultNote()
 	}
+	out.Note = strings.TrimSpace(out.Note)
 	out.Sync = t.autoSync(ctx)
 	return nil, out, nil
+}
+
+// kept: what a suspend leaves, in the question.
+func (t *Tools) kept() string {
+	k := []string{"groups"}
+	if t.has(AppMail) {
+		k = append(k, "mailbox")
+	}
+	if t.has(AppForgejo) {
+		k = append(k, "repos")
+	}
+	if t.has(AppFiles) {
+		k = append(k, "files")
+	}
+	s := joinAnd(k) + " stay"
+	if t.has(AppMail) {
+		s += ", mail keeps arriving"
+	}
+	return s
+}
+
+// compromised: what to do on resuming after a suspected compromise;
+// first: "first" in the question.
+func (t *Tools) compromised(first string) string {
+	s := "a new password and passkey"
+	if first != "" {
+		s += " " + first
+	}
+	s += " (admin_setup_email)"
+	var c []string
+	if t.has(AppMail) {
+		c = append(c, "mail app passwords")
+	}
+	if t.has(AppForgejo) {
+		c = append(c, "git tokens")
+	}
+	if len(c) > 0 {
+		s += ", and they replace their " + joinAnd(c)
+	}
+	return s
 }
 
 func blocked(steps []step) int {

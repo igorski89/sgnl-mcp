@@ -1,0 +1,3357 @@
+[
+ {
+  "annotations": {
+   "idempotentHint": false,
+   "readOnlyHint": true
+  },
+  "description": "Recent changes to accounts and groups (who changed what), newest first; optionally for one person.",
+  "inputSchema": {
+   "additionalProperties": false,
+   "properties": {
+    "limit": {
+     "description": "how many (default 20, at most 100)",
+     "type": "integer"
+    },
+    "username": {
+     "description": "only this person",
+     "type": "string"
+    }
+   },
+   "type": "object"
+  },
+  "name": "admin_audit",
+  "outputSchema": {
+   "additionalProperties": false,
+   "properties": {
+    "changes": {
+     "items": {
+      "additionalProperties": false,
+      "properties": {
+       "action": {
+        "type": "string"
+       },
+       "actor": {
+        "description": "who changed it: client:\u003cid\u003e or cli:\u003cuser\u003e",
+        "type": "string"
+       },
+       "details": {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       "group": {
+        "type": "string"
+       },
+       "time": {
+        "type": "string"
+       },
+       "username": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "time",
+       "actor",
+       "action"
+      ],
+      "type": "object"
+     },
+     "type": [
+      "null",
+      "array"
+     ]
+    }
+   },
+   "required": [
+    "changes"
+   ],
+   "type": "object"
+  }
+ },
+ {
+  "annotations": {
+   "destructiveHint": true,
+   "idempotentHint": false,
+   "openWorldHint": false,
+   "readOnlyHint": false
+  },
+  "description": "Disable a person's account: they lose every login now (every session and token of the login server ends; app passwords in mail, Forgejo and the file app stay: admin_suspend stops those too); nothing is deleted. The admin must type the username to confirm. Not yourself. The admin is asked in their app first; nothing changes without their yes.",
+  "inputSchema": {
+   "additionalProperties": false,
+   "properties": {
+    "username": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "username"
+   ],
+   "type": "object"
+  },
+  "name": "admin_disable",
+  "outputSchema": {
+   "additionalProperties": false,
+   "properties": {
+    "apps": {
+     "description": "what the changed groups open or close",
+     "items": {
+      "type": "string"
+     },
+     "type": [
+      "null",
+      "array"
+     ]
+    },
+    "done": {
+     "type": "string"
+    },
+    "email": {
+     "type": "string"
+    },
+    "groups": {
+     "description": "their groups now",
+     "items": {
+      "type": "string"
+     },
+     "type": [
+      "null",
+      "array"
+     ]
+    },
+    "link_valid_until": {
+     "type": "string"
+    },
+    "note": {
+     "type": "string"
+    },
+    "sync": {
+     "description": "what the automatic sync of the other apps' accounts did",
+     "type": "string"
+    },
+    "username": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "done"
+   ],
+   "type": "object"
+  }
+ },
+ {
+  "annotations": {
+   "destructiveHint": false,
+   "idempotentHint": false,
+   "openWorldHint": false,
+   "readOnlyHint": false
+  },
+  "description": "Enable a disabled account again. The admin is asked in their app first; nothing changes without their yes.",
+  "inputSchema": {
+   "additionalProperties": false,
+   "properties": {
+    "username": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "username"
+   ],
+   "type": "object"
+  },
+  "name": "admin_enable",
+  "outputSchema": {
+   "additionalProperties": false,
+   "properties": {
+    "apps": {
+     "description": "what the changed groups open or close",
+     "items": {
+      "type": "string"
+     },
+     "type": [
+      "null",
+      "array"
+     ]
+    },
+    "done": {
+     "type": "string"
+    },
+    "email": {
+     "type": "string"
+    },
+    "groups": {
+     "description": "their groups now",
+     "items": {
+      "type": "string"
+     },
+     "type": [
+      "null",
+      "array"
+     ]
+    },
+    "link_valid_until": {
+     "type": "string"
+    },
+    "note": {
+     "type": "string"
+    },
+    "sync": {
+     "description": "what the automatic sync of the other apps' accounts did",
+     "type": "string"
+    },
+    "username": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "done"
+   ],
+   "type": "object"
+  }
+ },
+ {
+  "annotations": {
+   "idempotentHint": false,
+   "readOnlyHint": true
+  },
+  "description": "Recent login attempts (successful or not, from which IP), newest first; optionally for one person.",
+  "inputSchema": {
+   "additionalProperties": false,
+   "properties": {
+    "limit": {
+     "description": "how many (default 20, at most 100)",
+     "type": "integer"
+    },
+    "username": {
+     "description": "only this person",
+     "type": "string"
+    }
+   },
+   "type": "object"
+  },
+  "name": "admin_events",
+  "outputSchema": {
+   "additionalProperties": false,
+   "properties": {
+    "events": {
+     "items": {
+      "additionalProperties": false,
+      "properties": {
+       "banned": {
+        "type": "boolean"
+       },
+       "remote_ip": {
+        "type": "string"
+       },
+       "successful": {
+        "type": "boolean"
+       },
+       "time": {
+        "type": "string"
+       },
+       "type": {
+        "description": "1FA = password, 2FA = second factor",
+        "type": "string"
+       },
+       "username": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "time",
+       "username",
+       "type",
+       "successful"
+      ],
+      "type": "object"
+     },
+     "type": [
+      "null",
+      "array"
+     ]
+    }
+   },
+   "required": [
+    "events"
+   ],
+   "type": "object"
+  }
+ },
+ {
+  "annotations": {
+   "destructiveHint": false,
+   "idempotentHint": false,
+   "openWorldHint": false,
+   "readOnlyHint": false
+  },
+  "description": "End an invitation once the person has set a password and a passkey: sets their company address and gives them sgnl_users (all apps) plus the groups named. The admin is asked in their app first; nothing changes without their yes.",
+  "inputSchema": {
+   "additionalProperties": false,
+   "properties": {
+    "groups": {
+     "description": "groups besides sgnl_users (always added), e.g. developers",
+     "items": {
+      "type": "string"
+     },
+     "type": [
+      "null",
+      "array"
+     ]
+    },
+    "username": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "username"
+   ],
+   "type": "object"
+  },
+  "name": "admin_finish_invite",
+  "outputSchema": {
+   "additionalProperties": false,
+   "properties": {
+    "apps": {
+     "description": "what the changed groups open or close",
+     "items": {
+      "type": "string"
+     },
+     "type": [
+      "null",
+      "array"
+     ]
+    },
+    "done": {
+     "type": "string"
+    },
+    "email": {
+     "type": "string"
+    },
+    "groups": {
+     "description": "their groups now",
+     "items": {
+      "type": "string"
+     },
+     "type": [
+      "null",
+      "array"
+     ]
+    },
+    "link_valid_until": {
+     "type": "string"
+    },
+    "note": {
+     "type": "string"
+    },
+    "sync": {
+     "description": "what the automatic sync of the other apps' accounts did",
+     "type": "string"
+    },
+    "username": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "done"
+   ],
+   "type": "object"
+  }
+ },
+ {
+  "annotations": {
+   "destructiveHint": false,
+   "idempotentHint": false,
+   "openWorldHint": false,
+   "readOnlyHint": false
+  },
+  "description": "Add a person to groups; the admin sees what each group opens. The admin is asked in their app first; nothing changes without their yes.",
+  "inputSchema": {
+   "additionalProperties": false,
+   "properties": {
+    "groups": {
+     "items": {
+      "type": "string"
+     },
+     "type": [
+      "null",
+      "array"
+     ]
+    },
+    "username": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "username",
+    "groups"
+   ],
+   "type": "object"
+  },
+  "name": "admin_group_add",
+  "outputSchema": {
+   "additionalProperties": false,
+   "properties": {
+    "apps": {
+     "description": "what the changed groups open or close",
+     "items": {
+      "type": "string"
+     },
+     "type": [
+      "null",
+      "array"
+     ]
+    },
+    "done": {
+     "type": "string"
+    },
+    "email": {
+     "type": "string"
+    },
+    "groups": {
+     "description": "their groups now",
+     "items": {
+      "type": "string"
+     },
+     "type": [
+      "null",
+      "array"
+     ]
+    },
+    "link_valid_until": {
+     "type": "string"
+    },
+    "note": {
+     "type": "string"
+    },
+    "sync": {
+     "description": "what the automatic sync of the other apps' accounts did",
+     "type": "string"
+    },
+    "username": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "done"
+   ],
+   "type": "object"
+  }
+ },
+ {
+  "annotations": {
+   "destructiveHint": false,
+   "idempotentHint": false,
+   "openWorldHint": false,
+   "readOnlyHint": false
+  },
+  "description": "Create a new, empty group. The admin is asked in their app first; nothing changes without their yes.",
+  "inputSchema": {
+   "additionalProperties": false,
+   "properties": {
+    "name": {
+     "description": "the new group's name (lowercase)",
+     "type": "string"
+    }
+   },
+   "required": [
+    "name"
+   ],
+   "type": "object"
+  },
+  "name": "admin_group_create",
+  "outputSchema": {
+   "additionalProperties": false,
+   "properties": {
+    "apps": {
+     "description": "what the changed groups open or close",
+     "items": {
+      "type": "string"
+     },
+     "type": [
+      "null",
+      "array"
+     ]
+    },
+    "done": {
+     "type": "string"
+    },
+    "email": {
+     "type": "string"
+    },
+    "groups": {
+     "description": "their groups now",
+     "items": {
+      "type": "string"
+     },
+     "type": [
+      "null",
+      "array"
+     ]
+    },
+    "link_valid_until": {
+     "type": "string"
+    },
+    "note": {
+     "type": "string"
+    },
+    "sync": {
+     "description": "what the automatic sync of the other apps' accounts did",
+     "type": "string"
+    },
+    "username": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "done"
+   ],
+   "type": "object"
+  }
+ },
+ {
+  "annotations": {
+   "destructiveHint": true,
+   "idempotentHint": false,
+   "openWorldHint": false,
+   "readOnlyHint": false
+  },
+  "description": "Remove a person from groups; the admin sees what they lose. You can't remove yourself from the admin group or sgnl_users. The admin is asked in their app first; nothing changes without their yes.",
+  "inputSchema": {
+   "additionalProperties": false,
+   "properties": {
+    "groups": {
+     "items": {
+      "type": "string"
+     },
+     "type": [
+      "null",
+      "array"
+     ]
+    },
+    "username": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "username",
+    "groups"
+   ],
+   "type": "object"
+  },
+  "name": "admin_group_remove",
+  "outputSchema": {
+   "additionalProperties": false,
+   "properties": {
+    "apps": {
+     "description": "what the changed groups open or close",
+     "items": {
+      "type": "string"
+     },
+     "type": [
+      "null",
+      "array"
+     ]
+    },
+    "done": {
+     "type": "string"
+    },
+    "email": {
+     "type": "string"
+    },
+    "groups": {
+     "description": "their groups now",
+     "items": {
+      "type": "string"
+     },
+     "type": [
+      "null",
+      "array"
+     ]
+    },
+    "link_valid_until": {
+     "type": "string"
+    },
+    "note": {
+     "type": "string"
+    },
+    "sync": {
+     "description": "what the automatic sync of the other apps' accounts did",
+     "type": "string"
+    },
+    "username": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "done"
+   ],
+   "type": "object"
+  }
+ },
+ {
+  "annotations": {
+   "idempotentHint": false,
+   "readOnlyHint": true
+  },
+  "description": "All groups, with their members' usernames.",
+  "inputSchema": {
+   "additionalProperties": false,
+   "type": "object"
+  },
+  "name": "admin_groups",
+  "outputSchema": {
+   "additionalProperties": false,
+   "properties": {
+    "groups": {
+     "items": {
+      "additionalProperties": false,
+      "properties": {
+       "members": {
+        "items": {
+         "type": "string"
+        },
+        "type": [
+         "null",
+         "array"
+        ]
+       },
+       "name": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "name",
+       "members"
+      ],
+      "type": "object"
+     },
+     "type": [
+      "null",
+      "array"
+     ]
+    }
+   },
+   "required": [
+    "groups"
+   ],
+   "type": "object"
+  }
+ },
+ {
+  "annotations": {
+   "destructiveHint": false,
+   "idempotentHint": false,
+   "openWorldHint": true,
+   "readOnlyHint": false
+  },
+  "description": "Invite a new person: creates their login (group sgnl_invited only: no app yet) and emails a set-up link (password + passkey) to an address they can read now, usually a personal one. Afterwards: admin_finish_invite. Their company mailbox isn't created here. The admin is asked in their app first; nothing changes without their yes.",
+  "inputSchema": {
+   "additionalProperties": false,
+   "properties": {
+    "email": {
+     "description": "where the set-up link goes: an address they can read now (a personal one), not their future company address",
+     "type": "string"
+    },
+    "hours": {
+     "description": "how long the link is valid (default 72, at most 168)",
+     "type": "integer"
+    },
+    "name": {
+     "description": "first and last name",
+     "type": "string"
+    },
+    "username": {
+     "description": "the new login name, e.g. anna (lowercase); their company address will be \u003cusername\u003e@\u003ccompany domain\u003e",
+     "type": "string"
+    }
+   },
+   "required": [
+    "username",
+    "name",
+    "email"
+   ],
+   "type": "object"
+  },
+  "name": "admin_invite",
+  "outputSchema": {
+   "additionalProperties": false,
+   "properties": {
+    "apps": {
+     "description": "what the changed groups open or close",
+     "items": {
+      "type": "string"
+     },
+     "type": [
+      "null",
+      "array"
+     ]
+    },
+    "done": {
+     "type": "string"
+    },
+    "email": {
+     "type": "string"
+    },
+    "groups": {
+     "description": "their groups now",
+     "items": {
+      "type": "string"
+     },
+     "type": [
+      "null",
+      "array"
+     ]
+    },
+    "link_valid_until": {
+     "type": "string"
+    },
+    "note": {
+     "type": "string"
+    },
+    "sync": {
+     "description": "what the automatic sync of the other apps' accounts did",
+     "type": "string"
+    },
+    "username": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "done"
+   ],
+   "type": "object"
+  }
+ },
+ {
+  "annotations": {
+   "destructiveHint": true,
+   "idempotentHint": false,
+   "openWorldHint": false,
+   "readOnlyHint": false
+  },
+  "description": "End all of a person's login sessions and app tokens now (they can log in again). Not yourself. The admin is asked in their app first; nothing changes without their yes.",
+  "inputSchema": {
+   "additionalProperties": false,
+   "properties": {
+    "username": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "username"
+   ],
+   "type": "object"
+  },
+  "name": "admin_logout",
+  "outputSchema": {
+   "additionalProperties": false,
+   "properties": {
+    "apps": {
+     "description": "what the changed groups open or close",
+     "items": {
+      "type": "string"
+     },
+     "type": [
+      "null",
+      "array"
+     ]
+    },
+    "done": {
+     "type": "string"
+    },
+    "email": {
+     "type": "string"
+    },
+    "groups": {
+     "description": "their groups now",
+     "items": {
+      "type": "string"
+     },
+     "type": [
+      "null",
+      "array"
+     ]
+    },
+    "link_valid_until": {
+     "type": "string"
+    },
+    "note": {
+     "type": "string"
+    },
+    "sync": {
+     "description": "what the automatic sync of the other apps' accounts did",
+     "type": "string"
+    },
+    "username": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "done"
+   ],
+   "type": "object"
+  }
+ },
+ {
+  "annotations": {
+   "idempotentHint": false,
+   "readOnlyHint": true
+  },
+  "description": "What does a person still have? A read-only checklist for offboarding: login account, groups, sessions and credentials; mailbox, whether mail logins are allowed, shared mailboxes; file-app account and project spaces (flags spaces where they're the only manager); their recent use of SGNL MCP. Each section says found, checked and nothing, or NOT CHECKED (with why and how to check instead); Forgejo when the gateway has its key; systems the gateway can't see (Vaultwarden, listmonk, app passwords, mail filters) are always NOT CHECKED. Changes nothing.",
+  "inputSchema": {
+   "additionalProperties": false,
+   "properties": {
+    "username": {
+     "description": "the person's username (login name)",
+     "type": "string"
+    }
+   },
+   "required": [
+    "username"
+   ],
+   "type": "object"
+  },
+  "name": "admin_offboarding",
+  "outputSchema": {
+   "additionalProperties": false,
+   "properties": {
+    "not_checked": {
+     "description": "sections not checked",
+     "type": "integer"
+    },
+    "note": {
+     "type": "string"
+    },
+    "open": {
+     "description": "open items in all sections",
+     "type": "integer"
+    },
+    "sections": {
+     "items": {
+      "additionalProperties": false,
+      "properties": {
+       "found": {
+        "description": "what still gives the person access (open items)",
+        "items": {
+         "type": "string"
+        },
+        "type": [
+         "null",
+         "array"
+        ]
+       },
+       "how": {
+        "description": "NOT CHECKED: how to check instead",
+        "type": "string"
+       },
+       "info": {
+        "description": "facts that give no access (e.g. a disabled account)",
+        "items": {
+         "type": "string"
+        },
+        "type": [
+         "null",
+         "array"
+        ]
+       },
+       "line": {
+        "description": "the section in one line, as the admin should read it",
+        "type": "string"
+       },
+       "reason": {
+        "description": "NOT CHECKED: why",
+        "type": "string"
+       },
+       "section": {
+        "type": "string"
+       },
+       "state": {
+        "description": "found, checked, nothing, or NOT CHECKED",
+        "type": "string"
+       }
+      },
+      "required": [
+       "section",
+       "state",
+       "line"
+      ],
+      "type": "object"
+     },
+     "type": [
+      "null",
+      "array"
+     ]
+    },
+    "summary": {
+     "type": "string"
+    },
+    "username": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "username",
+    "summary",
+    "open",
+    "not_checked",
+    "sections",
+    "note"
+   ],
+   "type": "object"
+  }
+ },
+ {
+  "annotations": {
+   "destructiveHint": false,
+   "idempotentHint": false,
+   "openWorldHint": false,
+   "readOnlyHint": false
+  },
+  "description": "Give a suspended person their access back in the same four places (login server, mail logins, Forgejo, file app). The admin is asked in their app first; nothing changes without their yes.",
+  "inputSchema": {
+   "additionalProperties": false,
+   "properties": {
+    "username": {
+     "description": "the person's username (login name)",
+     "type": "string"
+    }
+   },
+   "required": [
+    "username"
+   ],
+   "type": "object"
+  },
+  "name": "admin_resume",
+  "outputSchema": {
+   "additionalProperties": false,
+   "properties": {
+    "done": {
+     "type": "string"
+    },
+    "failed": {
+     "description": "steps that didn't reach the wanted state",
+     "type": "integer"
+    },
+    "note": {
+     "type": "string"
+    },
+    "steps": {
+     "description": "each system: ✓ done or already so, ✗ failed or not changed (why)",
+     "items": {
+      "type": "string"
+     },
+     "type": [
+      "null",
+      "array"
+     ]
+    },
+    "sync": {
+     "description": "what the automatic sync of the other apps' accounts did",
+     "type": "string"
+    },
+    "username": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "done",
+    "username",
+    "steps",
+    "failed"
+   ],
+   "type": "object"
+  }
+ },
+ {
+  "annotations": {
+   "destructiveHint": false,
+   "idempotentHint": false,
+   "openWorldHint": true,
+   "readOnlyHint": false
+  },
+  "description": "Email a person a set-up link to their address on file, to set a new password and register a passkey (e.g. a lost passkey). The admin is asked in their app first; nothing changes without their yes.",
+  "inputSchema": {
+   "additionalProperties": false,
+   "properties": {
+    "hours": {
+     "description": "how long the link is valid (default 24, at most 168)",
+     "type": "integer"
+    },
+    "username": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "username"
+   ],
+   "type": "object"
+  },
+  "name": "admin_setup_email",
+  "outputSchema": {
+   "additionalProperties": false,
+   "properties": {
+    "apps": {
+     "description": "what the changed groups open or close",
+     "items": {
+      "type": "string"
+     },
+     "type": [
+      "null",
+      "array"
+     ]
+    },
+    "done": {
+     "type": "string"
+    },
+    "email": {
+     "type": "string"
+    },
+    "groups": {
+     "description": "their groups now",
+     "items": {
+      "type": "string"
+     },
+     "type": [
+      "null",
+      "array"
+     ]
+    },
+    "link_valid_until": {
+     "type": "string"
+    },
+    "note": {
+     "type": "string"
+    },
+    "sync": {
+     "description": "what the automatic sync of the other apps' accounts did",
+     "type": "string"
+    },
+    "username": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "done"
+   ],
+   "type": "object"
+  }
+ },
+ {
+  "annotations": {
+   "destructiveHint": true,
+   "idempotentHint": false,
+   "openWorldHint": false,
+   "readOnlyHint": false
+  },
+  "description": "Suspend a person everywhere, reversibly (sabbatical, suspected compromise): the login server (account disabled, every session and token ends), mail logins incl. app passwords (mail keeps arriving), Forgejo (web and git tokens), the file app (apps and app tokens). Nothing is deleted. Each system is read first and only changed if needed; the result lists each with ✓ or ✗. The admin must type the username to confirm. Not yourself. The admin is asked in their app first; nothing changes without their yes.",
+  "inputSchema": {
+   "additionalProperties": false,
+   "properties": {
+    "username": {
+     "description": "the person's username (login name)",
+     "type": "string"
+    }
+   },
+   "required": [
+    "username"
+   ],
+   "type": "object"
+  },
+  "name": "admin_suspend",
+  "outputSchema": {
+   "additionalProperties": false,
+   "properties": {
+    "done": {
+     "type": "string"
+    },
+    "failed": {
+     "description": "steps that didn't reach the wanted state",
+     "type": "integer"
+    },
+    "note": {
+     "type": "string"
+    },
+    "steps": {
+     "description": "each system: ✓ done or already so, ✗ failed or not changed (why)",
+     "items": {
+      "type": "string"
+     },
+     "type": [
+      "null",
+      "array"
+     ]
+    },
+    "sync": {
+     "description": "what the automatic sync of the other apps' accounts did",
+     "type": "string"
+    },
+    "username": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "done",
+    "username",
+    "steps",
+    "failed"
+   ],
+   "type": "object"
+  }
+ },
+ {
+  "annotations": {
+   "destructiveHint": true,
+   "idempotentHint": false,
+   "openWorldHint": false,
+   "readOnlyHint": false
+  },
+  "description": "Match the other apps' accounts to the login server. Newsletter (listmonk): everyone in sgnl_users gets an account (matched by email, password login off), its status follows their login, and accounts of people no longer in the group are disabled (never deleted; API users never touched). Password manager: members and the managed groups are set from the login server's groups (new people invited by email, disabled logins revoked, synced people in none of the groups removed; people invited by hand and owners stay); an owner still confirms new members and sets collections in the vault. Default: a dry run listing the changes; apply=true makes them after the admin confirms the list (types the group name when people are removed from the vault, or the login server lists far fewer people). app: newsletter or vault for one only. Admin changes to people and groups run the adding part by themselves. The admin is asked in their app first; nothing changes without their yes.",
+  "inputSchema": {
+   "additionalProperties": false,
+   "properties": {
+    "app": {
+     "description": "newsletter, vault (the password manager), or empty for both",
+     "type": "string"
+    },
+    "apply": {
+     "description": "false (default): only show what would change; true: change it, after the admin confirms the list",
+     "type": "boolean"
+    }
+   },
+   "type": "object"
+  },
+  "name": "admin_sync",
+  "outputSchema": {
+   "additionalProperties": false,
+   "properties": {
+    "changes": {
+     "description": "what the newsletter app needs (or got) to match the login server",
+     "items": {
+      "type": "string"
+     },
+     "type": [
+      "null",
+      "array"
+     ]
+    },
+    "done": {
+     "items": {
+      "type": "string"
+     },
+     "type": [
+      "null",
+      "array"
+     ]
+    },
+    "failed": {
+     "items": {
+      "type": "string"
+     },
+     "type": [
+      "null",
+      "array"
+     ]
+    },
+    "members": {
+     "description": "people with an email in the login server's group",
+     "type": "integer"
+    },
+    "note": {
+     "type": "string"
+    },
+    "vault": {
+     "description": "what is sent to the password manager (it can't be read back, so it's always sent whole)",
+     "items": {
+      "type": "string"
+     },
+     "type": [
+      "null",
+      "array"
+     ]
+    }
+   },
+   "required": [
+    "changes",
+    "members"
+   ],
+   "type": "object"
+  }
+ },
+ {
+  "annotations": {
+   "idempotentHint": false,
+   "readOnlyHint": true
+  },
+  "description": "One person in detail: groups, disabled, which kinds of credentials they have (password, passkey, one-time codes), how many login sessions, created and changed when.",
+  "inputSchema": {
+   "additionalProperties": false,
+   "properties": {
+    "username": {
+     "description": "the person's username",
+     "type": "string"
+    }
+   },
+   "required": [
+    "username"
+   ],
+   "type": "object"
+  },
+  "name": "admin_user",
+  "outputSchema": {
+   "additionalProperties": false,
+   "properties": {
+    "created": {
+     "type": "string"
+    },
+    "credentials": {
+     "description": "kinds of credentials (password, webauthn = passkey, totp = one-time codes)",
+     "items": {
+      "type": "string"
+     },
+     "type": [
+      "null",
+      "array"
+     ]
+    },
+    "disabled": {
+     "type": "boolean"
+    },
+    "email": {
+     "type": "string"
+    },
+    "groups": {
+     "items": {
+      "type": "string"
+     },
+     "type": [
+      "null",
+      "array"
+     ]
+    },
+    "name": {
+     "type": "string"
+    },
+    "sessions": {
+     "description": "login (portal) sessions",
+     "type": [
+      "null",
+      "integer"
+     ]
+    },
+    "updated": {
+     "type": "string"
+    },
+    "username": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "username",
+    "groups"
+   ],
+   "type": "object"
+  }
+ },
+ {
+  "annotations": {
+   "idempotentHint": false,
+   "readOnlyHint": true
+  },
+  "description": "All people with an account: username, email, name, groups, and whether the account is disabled.",
+  "inputSchema": {
+   "additionalProperties": false,
+   "type": "object"
+  },
+  "name": "admin_users",
+  "outputSchema": {
+   "additionalProperties": false,
+   "properties": {
+    "count": {
+     "type": "integer"
+    },
+    "users": {
+     "items": {
+      "additionalProperties": false,
+      "properties": {
+       "created": {
+        "type": "string"
+       },
+       "credentials": {
+        "description": "kinds of credentials (password, webauthn = passkey, totp = one-time codes)",
+        "items": {
+         "type": "string"
+        },
+        "type": [
+         "null",
+         "array"
+        ]
+       },
+       "disabled": {
+        "type": "boolean"
+       },
+       "email": {
+        "type": "string"
+       },
+       "groups": {
+        "items": {
+         "type": "string"
+        },
+        "type": [
+         "null",
+         "array"
+        ]
+       },
+       "name": {
+        "type": "string"
+       },
+       "sessions": {
+        "description": "login (portal) sessions",
+        "type": [
+         "null",
+         "integer"
+        ]
+       },
+       "updated": {
+        "type": "string"
+       },
+       "username": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "username",
+       "groups"
+      ],
+      "type": "object"
+     },
+     "type": [
+      "null",
+      "array"
+     ]
+    }
+   },
+   "required": [
+    "users",
+    "count"
+   ],
+   "type": "object"
+  }
+ },
+ {
+  "annotations": {
+   "destructiveHint": false,
+   "idempotentHint": false,
+   "openWorldHint": false,
+   "readOnlyHint": false
+  },
+  "description": "Create a project space in the file app with a manager (a person who has logged in to the file app once); you stay a manager too. Optional size limit. The admin is asked in their app first; nothing changes without their yes.",
+  "inputSchema": {
+   "additionalProperties": false,
+   "properties": {
+    "description": {
+     "type": "string"
+    },
+    "manager": {
+     "description": "who manages it: a username or address (they must have logged in to the file app once)",
+     "type": "string"
+    },
+    "name": {
+     "description": "the space's name, e.g. Marketing",
+     "type": "string"
+    },
+    "quota_gb": {
+     "description": "size limit in GB (default: the file app's default)",
+     "type": "number"
+    }
+   },
+   "required": [
+    "name",
+    "manager"
+   ],
+   "type": "object"
+  },
+  "name": "files_space_create",
+  "outputSchema": {
+   "additionalProperties": false,
+   "properties": {
+    "done": {
+     "type": "string"
+    },
+    "note": {
+     "type": "string"
+    },
+    "space": {
+     "additionalProperties": false,
+     "description": "the space as the file app has it now",
+     "properties": {
+      "description": {
+       "type": "string"
+      },
+      "disabled": {
+       "type": "boolean"
+      },
+      "id": {
+       "type": "string"
+      },
+      "members": {
+       "items": {
+        "additionalProperties": false,
+        "properties": {
+         "kind": {
+          "description": "user or group",
+          "type": "string"
+         },
+         "name": {
+          "type": "string"
+         },
+         "role": {
+          "description": "viewer, editor or manager",
+          "type": "string"
+         }
+        },
+        "required": [
+         "name",
+         "kind",
+         "role"
+        ],
+        "type": "object"
+       },
+       "type": [
+        "null",
+        "array"
+       ]
+      },
+      "name": {
+       "type": "string"
+      },
+      "note": {
+       "type": "string"
+      },
+      "quota_gb": {
+       "type": [
+        "null",
+        "number"
+       ]
+      },
+      "used_gb": {
+       "type": [
+        "null",
+        "number"
+       ]
+      },
+      "you_manage": {
+       "description": "you are a manager: you can change its members here",
+       "type": "boolean"
+      }
+     },
+     "required": [
+      "name",
+      "id",
+      "members"
+     ],
+     "type": "object"
+    }
+   },
+   "required": [
+    "done",
+    "space"
+   ],
+   "type": "object"
+  }
+ },
+ {
+  "annotations": {
+   "destructiveHint": false,
+   "idempotentHint": false,
+   "openWorldHint": false,
+   "readOnlyHint": false
+  },
+  "description": "Give a person or a group access to a project space you manage: viewer, editor or manager. The admin is asked in their app first; nothing changes without their yes.",
+  "inputSchema": {
+   "additionalProperties": false,
+   "properties": {
+    "member": {
+     "description": "a username or address, or a group's name",
+     "type": "string"
+    },
+    "role": {
+     "description": "viewer, editor or manager",
+     "type": "string"
+    },
+    "space": {
+     "description": "the space's name or id (files_spaces)",
+     "type": "string"
+    }
+   },
+   "required": [
+    "space",
+    "member"
+   ],
+   "type": "object"
+  },
+  "name": "files_space_member_add",
+  "outputSchema": {
+   "additionalProperties": false,
+   "properties": {
+    "done": {
+     "type": "string"
+    },
+    "note": {
+     "type": "string"
+    },
+    "space": {
+     "additionalProperties": false,
+     "description": "the space as the file app has it now",
+     "properties": {
+      "description": {
+       "type": "string"
+      },
+      "disabled": {
+       "type": "boolean"
+      },
+      "id": {
+       "type": "string"
+      },
+      "members": {
+       "items": {
+        "additionalProperties": false,
+        "properties": {
+         "kind": {
+          "description": "user or group",
+          "type": "string"
+         },
+         "name": {
+          "type": "string"
+         },
+         "role": {
+          "description": "viewer, editor or manager",
+          "type": "string"
+         }
+        },
+        "required": [
+         "name",
+         "kind",
+         "role"
+        ],
+        "type": "object"
+       },
+       "type": [
+        "null",
+        "array"
+       ]
+      },
+      "name": {
+       "type": "string"
+      },
+      "note": {
+       "type": "string"
+      },
+      "quota_gb": {
+       "type": [
+        "null",
+        "number"
+       ]
+      },
+      "used_gb": {
+       "type": [
+        "null",
+        "number"
+       ]
+      },
+      "you_manage": {
+       "description": "you are a manager: you can change its members here",
+       "type": "boolean"
+      }
+     },
+     "required": [
+      "name",
+      "id",
+      "members"
+     ],
+     "type": "object"
+    }
+   },
+   "required": [
+    "done",
+    "space"
+   ],
+   "type": "object"
+  }
+ },
+ {
+  "annotations": {
+   "destructiveHint": true,
+   "idempotentHint": false,
+   "openWorldHint": false,
+   "readOnlyHint": false
+  },
+  "description": "Take a person or a group out of a project space you manage: they lose access to all its files (the files stay). Never the last manager, never yourself. The admin is asked in their app first; nothing changes without their yes.",
+  "inputSchema": {
+   "additionalProperties": false,
+   "properties": {
+    "member": {
+     "description": "a username or address, or a group's name",
+     "type": "string"
+    },
+    "role": {
+     "description": "viewer, editor or manager",
+     "type": "string"
+    },
+    "space": {
+     "description": "the space's name or id (files_spaces)",
+     "type": "string"
+    }
+   },
+   "required": [
+    "space",
+    "member"
+   ],
+   "type": "object"
+  },
+  "name": "files_space_member_remove",
+  "outputSchema": {
+   "additionalProperties": false,
+   "properties": {
+    "done": {
+     "type": "string"
+    },
+    "note": {
+     "type": "string"
+    },
+    "space": {
+     "additionalProperties": false,
+     "description": "the space as the file app has it now",
+     "properties": {
+      "description": {
+       "type": "string"
+      },
+      "disabled": {
+       "type": "boolean"
+      },
+      "id": {
+       "type": "string"
+      },
+      "members": {
+       "items": {
+        "additionalProperties": false,
+        "properties": {
+         "kind": {
+          "description": "user or group",
+          "type": "string"
+         },
+         "name": {
+          "type": "string"
+         },
+         "role": {
+          "description": "viewer, editor or manager",
+          "type": "string"
+         }
+        },
+        "required": [
+         "name",
+         "kind",
+         "role"
+        ],
+        "type": "object"
+       },
+       "type": [
+        "null",
+        "array"
+       ]
+      },
+      "name": {
+       "type": "string"
+      },
+      "note": {
+       "type": "string"
+      },
+      "quota_gb": {
+       "type": [
+        "null",
+        "number"
+       ]
+      },
+      "used_gb": {
+       "type": [
+        "null",
+        "number"
+       ]
+      },
+      "you_manage": {
+       "description": "you are a manager: you can change its members here",
+       "type": "boolean"
+      }
+     },
+     "required": [
+      "name",
+      "id",
+      "members"
+     ],
+     "type": "object"
+    }
+   },
+   "required": [
+    "done",
+    "space"
+   ],
+   "type": "object"
+  }
+ },
+ {
+  "annotations": {
+   "destructiveHint": false,
+   "idempotentHint": false,
+   "openWorldHint": false,
+   "readOnlyHint": false
+  },
+  "description": "Change a member's role in a project space you manage (viewer, editor, manager). Never the last manager. The admin is asked in their app first; nothing changes without their yes.",
+  "inputSchema": {
+   "additionalProperties": false,
+   "properties": {
+    "member": {
+     "description": "a username or address, or a group's name",
+     "type": "string"
+    },
+    "role": {
+     "description": "viewer, editor or manager",
+     "type": "string"
+    },
+    "space": {
+     "description": "the space's name or id (files_spaces)",
+     "type": "string"
+    }
+   },
+   "required": [
+    "space",
+    "member"
+   ],
+   "type": "object"
+  },
+  "name": "files_space_member_role",
+  "outputSchema": {
+   "additionalProperties": false,
+   "properties": {
+    "done": {
+     "type": "string"
+    },
+    "note": {
+     "type": "string"
+    },
+    "space": {
+     "additionalProperties": false,
+     "description": "the space as the file app has it now",
+     "properties": {
+      "description": {
+       "type": "string"
+      },
+      "disabled": {
+       "type": "boolean"
+      },
+      "id": {
+       "type": "string"
+      },
+      "members": {
+       "items": {
+        "additionalProperties": false,
+        "properties": {
+         "kind": {
+          "description": "user or group",
+          "type": "string"
+         },
+         "name": {
+          "type": "string"
+         },
+         "role": {
+          "description": "viewer, editor or manager",
+          "type": "string"
+         }
+        },
+        "required": [
+         "name",
+         "kind",
+         "role"
+        ],
+        "type": "object"
+       },
+       "type": [
+        "null",
+        "array"
+       ]
+      },
+      "name": {
+       "type": "string"
+      },
+      "note": {
+       "type": "string"
+      },
+      "quota_gb": {
+       "type": [
+        "null",
+        "number"
+       ]
+      },
+      "used_gb": {
+       "type": [
+        "null",
+        "number"
+       ]
+      },
+      "you_manage": {
+       "description": "you are a manager: you can change its members here",
+       "type": "boolean"
+      }
+     },
+     "required": [
+      "name",
+      "id",
+      "members"
+     ],
+     "type": "object"
+    }
+   },
+   "required": [
+    "done",
+    "space"
+   ],
+   "type": "object"
+  }
+ },
+ {
+  "annotations": {
+   "destructiveHint": false,
+   "idempotentHint": false,
+   "openWorldHint": false,
+   "readOnlyHint": false
+  },
+  "description": "Set a project space's size limit (GB); never below what it uses. The admin is asked in their app first; nothing changes without their yes.",
+  "inputSchema": {
+   "additionalProperties": false,
+   "properties": {
+    "quota_gb": {
+     "description": "the new size limit in GB",
+     "type": "number"
+    },
+    "space": {
+     "description": "the space's name or id (files_spaces)",
+     "type": "string"
+    }
+   },
+   "required": [
+    "space",
+    "quota_gb"
+   ],
+   "type": "object"
+  },
+  "name": "files_space_quota",
+  "outputSchema": {
+   "additionalProperties": false,
+   "properties": {
+    "done": {
+     "type": "string"
+    },
+    "note": {
+     "type": "string"
+    },
+    "space": {
+     "additionalProperties": false,
+     "description": "the space as the file app has it now",
+     "properties": {
+      "description": {
+       "type": "string"
+      },
+      "disabled": {
+       "type": "boolean"
+      },
+      "id": {
+       "type": "string"
+      },
+      "members": {
+       "items": {
+        "additionalProperties": false,
+        "properties": {
+         "kind": {
+          "description": "user or group",
+          "type": "string"
+         },
+         "name": {
+          "type": "string"
+         },
+         "role": {
+          "description": "viewer, editor or manager",
+          "type": "string"
+         }
+        },
+        "required": [
+         "name",
+         "kind",
+         "role"
+        ],
+        "type": "object"
+       },
+       "type": [
+        "null",
+        "array"
+       ]
+      },
+      "name": {
+       "type": "string"
+      },
+      "note": {
+       "type": "string"
+      },
+      "quota_gb": {
+       "type": [
+        "null",
+        "number"
+       ]
+      },
+      "used_gb": {
+       "type": [
+        "null",
+        "number"
+       ]
+      },
+      "you_manage": {
+       "description": "you are a manager: you can change its members here",
+       "type": "boolean"
+      }
+     },
+     "required": [
+      "name",
+      "id",
+      "members"
+     ],
+     "type": "object"
+    }
+   },
+   "required": [
+    "done",
+    "space"
+   ],
+   "type": "object"
+  }
+ },
+ {
+  "annotations": {
+   "idempotentHint": false,
+   "readOnlyHint": true
+  },
+  "description": "The file app's project spaces: name, size limit and use, members with their roles (viewer, editor, manager), and whether you manage it. Never file contents.",
+  "inputSchema": {
+   "additionalProperties": false,
+   "type": "object"
+  },
+  "name": "files_spaces",
+  "outputSchema": {
+   "additionalProperties": false,
+   "properties": {
+    "note": {
+     "type": "string"
+    },
+    "spaces": {
+     "items": {
+      "additionalProperties": false,
+      "properties": {
+       "description": {
+        "type": "string"
+       },
+       "disabled": {
+        "type": "boolean"
+       },
+       "id": {
+        "type": "string"
+       },
+       "members": {
+        "items": {
+         "additionalProperties": false,
+         "properties": {
+          "kind": {
+           "description": "user or group",
+           "type": "string"
+          },
+          "name": {
+           "type": "string"
+          },
+          "role": {
+           "description": "viewer, editor or manager",
+           "type": "string"
+          }
+         },
+         "required": [
+          "name",
+          "kind",
+          "role"
+         ],
+         "type": "object"
+        },
+        "type": [
+         "null",
+         "array"
+        ]
+       },
+       "name": {
+        "type": "string"
+       },
+       "note": {
+        "type": "string"
+       },
+       "quota_gb": {
+        "type": [
+         "null",
+         "number"
+        ]
+       },
+       "used_gb": {
+        "type": [
+         "null",
+         "number"
+        ]
+       },
+       "you_manage": {
+        "description": "you are a manager: you can change its members here",
+        "type": "boolean"
+       }
+      },
+      "required": [
+       "name",
+       "id",
+       "members"
+      ],
+      "type": "object"
+     },
+     "type": [
+      "null",
+      "array"
+     ]
+    }
+   },
+   "required": [
+    "spaces",
+    "note"
+   ],
+   "type": "object"
+  }
+ },
+ {
+  "annotations": {
+   "idempotentHint": false,
+   "readOnlyHint": true
+  },
+  "description": "Was mail to this address delivered? Shows anything to it still queued or failing, and explains what an empty answer means. Never any mail content.",
+  "inputSchema": {
+   "additionalProperties": false,
+   "properties": {
+    "to": {
+     "description": "the recipient's address",
+     "type": "string"
+    }
+   },
+   "required": [
+    "to"
+   ],
+   "type": "object"
+  },
+  "name": "mail_delivery",
+  "outputSchema": {
+   "additionalProperties": false,
+   "properties": {
+    "messages": {
+     "items": {
+      "additionalProperties": false,
+      "properties": {
+       "created": {
+        "type": "string"
+       },
+       "from": {
+        "type": "string"
+       },
+       "next_retry": {
+        "type": "string"
+       },
+       "recipients": {
+        "items": {
+         "additionalProperties": false,
+         "properties": {
+          "address": {
+           "type": "string"
+          },
+          "detail": {
+           "description": "the receiving server's reply or the error",
+           "type": "string"
+          },
+          "gives_up": {
+           "type": "string"
+          },
+          "retries": {
+           "type": [
+            "null",
+            "integer"
+           ]
+          },
+          "status": {
+           "description": "scheduled, completed, temporary failure or permanent failure",
+           "type": "string"
+          }
+         },
+         "required": [
+          "address",
+          "status"
+         ],
+         "type": "object"
+        },
+        "type": [
+         "null",
+         "array"
+        ]
+       },
+       "size_kib": {
+        "type": [
+         "null",
+         "number"
+        ]
+       }
+      },
+      "required": [
+       "recipients"
+      ],
+      "type": "object"
+     },
+     "type": [
+      "null",
+      "array"
+     ]
+    },
+    "note": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "messages",
+    "note"
+   ],
+   "type": "object"
+  }
+ },
+ {
+  "annotations": {
+   "destructiveHint": false,
+   "idempotentHint": false,
+   "openWorldHint": false,
+   "readOnlyHint": false
+  },
+  "description": "Create a new shared mailbox (e.g. sales@) with a sender name and its first members, who read it and can send as it. Refused for addresses in use, reserved names and people's login names. It can't be deleted or renamed here. The admin is asked in their app first; nothing changes without their yes.",
+  "inputSchema": {
+   "additionalProperties": false,
+   "properties": {
+    "members": {
+     "description": "people who read it and send as it: usernames or addresses (1-20)",
+     "items": {
+      "type": "string"
+     },
+     "type": [
+      "null",
+      "array"
+     ]
+    },
+    "name": {
+     "description": "the address before @, e.g. sales (the domain is the company's)",
+     "type": "string"
+    },
+    "sender_name": {
+     "description": "the name recipients see on mail sent as it, e.g. ACME Sales",
+     "type": "string"
+    }
+   },
+   "required": [
+    "name",
+    "sender_name",
+    "members"
+   ],
+   "type": "object"
+  },
+  "name": "mail_group_create",
+  "outputSchema": {
+   "additionalProperties": false,
+   "properties": {
+    "done": {
+     "type": "string"
+    },
+    "mailbox": {
+     "additionalProperties": false,
+     "description": "the changed mailbox as the server has it now",
+     "properties": {
+      "address": {
+       "type": "string"
+      },
+      "aliases": {
+       "items": {
+        "type": "string"
+       },
+       "type": [
+        "null",
+        "array"
+       ]
+      },
+      "description": {
+       "type": "string"
+      },
+      "disabled": {
+       "type": "boolean"
+      },
+      "kind": {
+       "description": "person or shared (a group mailbox)",
+       "type": "string"
+      },
+      "member_of": {
+       "description": "people: the shared mailboxes they're in",
+       "items": {
+        "type": "string"
+       },
+       "type": [
+        "null",
+        "array"
+       ]
+      },
+      "members": {
+       "description": "shared mailboxes: who reads and sends from it",
+       "items": {
+        "type": "string"
+       },
+       "type": [
+        "null",
+        "array"
+       ]
+      },
+      "name": {
+       "type": "string"
+      },
+      "quota": {
+       "type": "string"
+      },
+      "quota_mib": {
+       "type": [
+        "null",
+        "number"
+       ]
+      },
+      "used_mib": {
+       "type": [
+        "null",
+        "number"
+       ]
+      }
+     },
+     "required": [
+      "name",
+      "kind"
+     ],
+     "type": "object"
+    },
+    "note": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "done",
+    "mailbox"
+   ],
+   "type": "object"
+  }
+ },
+ {
+  "annotations": {
+   "destructiveHint": false,
+   "idempotentHint": false,
+   "openWorldHint": false,
+   "readOnlyHint": false
+  },
+  "description": "Add a person to a shared mailbox (e.g. contact@): they read it and can send as it. The admin is asked in their app first; nothing changes without their yes.",
+  "inputSchema": {
+   "additionalProperties": false,
+   "properties": {
+    "mailbox": {
+     "description": "the shared mailbox: name or address, e.g. contact@…",
+     "type": "string"
+    },
+    "person": {
+     "description": "the person: username or address",
+     "type": "string"
+    }
+   },
+   "required": [
+    "mailbox",
+    "person"
+   ],
+   "type": "object"
+  },
+  "name": "mail_group_member_add",
+  "outputSchema": {
+   "additionalProperties": false,
+   "properties": {
+    "done": {
+     "type": "string"
+    },
+    "mailbox": {
+     "additionalProperties": false,
+     "description": "the changed mailbox as the server has it now",
+     "properties": {
+      "address": {
+       "type": "string"
+      },
+      "aliases": {
+       "items": {
+        "type": "string"
+       },
+       "type": [
+        "null",
+        "array"
+       ]
+      },
+      "description": {
+       "type": "string"
+      },
+      "disabled": {
+       "type": "boolean"
+      },
+      "kind": {
+       "description": "person or shared (a group mailbox)",
+       "type": "string"
+      },
+      "member_of": {
+       "description": "people: the shared mailboxes they're in",
+       "items": {
+        "type": "string"
+       },
+       "type": [
+        "null",
+        "array"
+       ]
+      },
+      "members": {
+       "description": "shared mailboxes: who reads and sends from it",
+       "items": {
+        "type": "string"
+       },
+       "type": [
+        "null",
+        "array"
+       ]
+      },
+      "name": {
+       "type": "string"
+      },
+      "quota": {
+       "type": "string"
+      },
+      "quota_mib": {
+       "type": [
+        "null",
+        "number"
+       ]
+      },
+      "used_mib": {
+       "type": [
+        "null",
+        "number"
+       ]
+      }
+     },
+     "required": [
+      "name",
+      "kind"
+     ],
+     "type": "object"
+    },
+    "note": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "done",
+    "mailbox"
+   ],
+   "type": "object"
+  }
+ },
+ {
+  "annotations": {
+   "destructiveHint": true,
+   "idempotentHint": false,
+   "openWorldHint": false,
+   "readOnlyHint": false
+  },
+  "description": "Remove a person from a shared mailbox: they lose access to it and its mail (the mailbox and mail stay). Never its last member. The admin is asked in their app first; nothing changes without their yes.",
+  "inputSchema": {
+   "additionalProperties": false,
+   "properties": {
+    "mailbox": {
+     "description": "the shared mailbox: name or address, e.g. contact@…",
+     "type": "string"
+    },
+    "person": {
+     "description": "the person: username or address",
+     "type": "string"
+    }
+   },
+   "required": [
+    "mailbox",
+    "person"
+   ],
+   "type": "object"
+  },
+  "name": "mail_group_member_remove",
+  "outputSchema": {
+   "additionalProperties": false,
+   "properties": {
+    "done": {
+     "type": "string"
+    },
+    "mailbox": {
+     "additionalProperties": false,
+     "description": "the changed mailbox as the server has it now",
+     "properties": {
+      "address": {
+       "type": "string"
+      },
+      "aliases": {
+       "items": {
+        "type": "string"
+       },
+       "type": [
+        "null",
+        "array"
+       ]
+      },
+      "description": {
+       "type": "string"
+      },
+      "disabled": {
+       "type": "boolean"
+      },
+      "kind": {
+       "description": "person or shared (a group mailbox)",
+       "type": "string"
+      },
+      "member_of": {
+       "description": "people: the shared mailboxes they're in",
+       "items": {
+        "type": "string"
+       },
+       "type": [
+        "null",
+        "array"
+       ]
+      },
+      "members": {
+       "description": "shared mailboxes: who reads and sends from it",
+       "items": {
+        "type": "string"
+       },
+       "type": [
+        "null",
+        "array"
+       ]
+      },
+      "name": {
+       "type": "string"
+      },
+      "quota": {
+       "type": "string"
+      },
+      "quota_mib": {
+       "type": [
+        "null",
+        "number"
+       ]
+      },
+      "used_mib": {
+       "type": [
+        "null",
+        "number"
+       ]
+      }
+     },
+     "required": [
+      "name",
+      "kind"
+     ],
+     "type": "object"
+    },
+    "note": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "done",
+    "mailbox"
+   ],
+   "type": "object"
+  }
+ },
+ {
+  "annotations": {
+   "idempotentHint": false,
+   "readOnlyHint": true
+  },
+  "description": "One mailbox (person or shared) by name, address or alias: addresses, aliases, members or the shared mailboxes they're in, quota and used. Never any mail content.",
+  "inputSchema": {
+   "additionalProperties": false,
+   "properties": {
+    "name": {
+     "description": "a person's or shared mailbox's name or address",
+     "type": "string"
+    }
+   },
+   "required": [
+    "name"
+   ],
+   "type": "object"
+  },
+  "name": "mail_mailbox",
+  "outputSchema": {
+   "additionalProperties": false,
+   "properties": {
+    "address": {
+     "type": "string"
+    },
+    "aliases": {
+     "items": {
+      "type": "string"
+     },
+     "type": [
+      "null",
+      "array"
+     ]
+    },
+    "description": {
+     "type": "string"
+    },
+    "disabled": {
+     "type": "boolean"
+    },
+    "kind": {
+     "description": "person or shared (a group mailbox)",
+     "type": "string"
+    },
+    "member_of": {
+     "description": "people: the shared mailboxes they're in",
+     "items": {
+      "type": "string"
+     },
+     "type": [
+      "null",
+      "array"
+     ]
+    },
+    "members": {
+     "description": "shared mailboxes: who reads and sends from it",
+     "items": {
+      "type": "string"
+     },
+     "type": [
+      "null",
+      "array"
+     ]
+    },
+    "name": {
+     "type": "string"
+    },
+    "quota": {
+     "type": "string"
+    },
+    "quota_mib": {
+     "type": [
+      "null",
+      "number"
+     ]
+    },
+    "used_mib": {
+     "type": [
+      "null",
+      "number"
+     ]
+    }
+   },
+   "required": [
+    "name",
+    "kind"
+   ],
+   "type": "object"
+  }
+ },
+ {
+  "annotations": {
+   "idempotentHint": false,
+   "readOnlyHint": true
+  },
+  "description": "Every mailbox on the mail server: shared (group) mailboxes with their members, and people, with addresses, aliases and quota used. Never any mail content.",
+  "inputSchema": {
+   "additionalProperties": false,
+   "type": "object"
+  },
+  "name": "mail_mailboxes",
+  "outputSchema": {
+   "additionalProperties": false,
+   "properties": {
+    "people": {
+     "items": {
+      "additionalProperties": false,
+      "properties": {
+       "address": {
+        "type": "string"
+       },
+       "aliases": {
+        "items": {
+         "type": "string"
+        },
+        "type": [
+         "null",
+         "array"
+        ]
+       },
+       "description": {
+        "type": "string"
+       },
+       "disabled": {
+        "type": "boolean"
+       },
+       "kind": {
+        "description": "person or shared (a group mailbox)",
+        "type": "string"
+       },
+       "member_of": {
+        "description": "people: the shared mailboxes they're in",
+        "items": {
+         "type": "string"
+        },
+        "type": [
+         "null",
+         "array"
+        ]
+       },
+       "members": {
+        "description": "shared mailboxes: who reads and sends from it",
+        "items": {
+         "type": "string"
+        },
+        "type": [
+         "null",
+         "array"
+        ]
+       },
+       "name": {
+        "type": "string"
+       },
+       "quota": {
+        "type": "string"
+       },
+       "quota_mib": {
+        "type": [
+         "null",
+         "number"
+        ]
+       },
+       "used_mib": {
+        "type": [
+         "null",
+         "number"
+        ]
+       }
+      },
+      "required": [
+       "name",
+       "kind"
+      ],
+      "type": "object"
+     },
+     "type": [
+      "null",
+      "array"
+     ]
+    },
+    "shared": {
+     "description": "shared (group) mailboxes with their members",
+     "items": {
+      "additionalProperties": false,
+      "properties": {
+       "address": {
+        "type": "string"
+       },
+       "aliases": {
+        "items": {
+         "type": "string"
+        },
+        "type": [
+         "null",
+         "array"
+        ]
+       },
+       "description": {
+        "type": "string"
+       },
+       "disabled": {
+        "type": "boolean"
+       },
+       "kind": {
+        "description": "person or shared (a group mailbox)",
+        "type": "string"
+       },
+       "member_of": {
+        "description": "people: the shared mailboxes they're in",
+        "items": {
+         "type": "string"
+        },
+        "type": [
+         "null",
+         "array"
+        ]
+       },
+       "members": {
+        "description": "shared mailboxes: who reads and sends from it",
+        "items": {
+         "type": "string"
+        },
+        "type": [
+         "null",
+         "array"
+        ]
+       },
+       "name": {
+        "type": "string"
+       },
+       "quota": {
+        "type": "string"
+       },
+       "quota_mib": {
+        "type": [
+         "null",
+         "number"
+        ]
+       },
+       "used_mib": {
+        "type": [
+         "null",
+         "number"
+        ]
+       }
+      },
+      "required": [
+       "name",
+       "kind"
+      ],
+      "type": "object"
+     },
+     "type": [
+      "null",
+      "array"
+     ]
+    }
+   },
+   "required": [
+    "shared",
+    "people"
+   ],
+   "type": "object"
+  }
+ },
+ {
+  "annotations": {
+   "idempotentHint": false,
+   "readOnlyHint": true
+  },
+  "description": "Outbound mail still waiting in the queue: sender, recipients with status (scheduled, failing and why), retries, when it gives up. Optionally only to or from an address. Never any mail content.",
+  "inputSchema": {
+   "additionalProperties": false,
+   "properties": {
+    "from": {
+     "description": "only mail from this address (its envelope sender)",
+     "type": "string"
+    },
+    "to": {
+     "description": "only mail to this address",
+     "type": "string"
+    }
+   },
+   "type": "object"
+  },
+  "name": "mail_queue",
+  "outputSchema": {
+   "additionalProperties": false,
+   "properties": {
+    "messages": {
+     "items": {
+      "additionalProperties": false,
+      "properties": {
+       "created": {
+        "type": "string"
+       },
+       "from": {
+        "type": "string"
+       },
+       "next_retry": {
+        "type": "string"
+       },
+       "recipients": {
+        "items": {
+         "additionalProperties": false,
+         "properties": {
+          "address": {
+           "type": "string"
+          },
+          "detail": {
+           "description": "the receiving server's reply or the error",
+           "type": "string"
+          },
+          "gives_up": {
+           "type": "string"
+          },
+          "retries": {
+           "type": [
+            "null",
+            "integer"
+           ]
+          },
+          "status": {
+           "description": "scheduled, completed, temporary failure or permanent failure",
+           "type": "string"
+          }
+         },
+         "required": [
+          "address",
+          "status"
+         ],
+         "type": "object"
+        },
+        "type": [
+         "null",
+         "array"
+        ]
+       },
+       "size_kib": {
+        "type": [
+         "null",
+         "number"
+        ]
+       }
+      },
+      "required": [
+       "recipients"
+      ],
+      "type": "object"
+     },
+     "type": [
+      "null",
+      "array"
+     ]
+    },
+    "note": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "messages",
+    "note"
+   ],
+   "type": "object"
+  }
+ },
+ {
+  "annotations": {
+   "destructiveHint": false,
+   "idempotentHint": false,
+   "openWorldHint": false,
+   "readOnlyHint": false
+  },
+  "description": "Set a mailbox's size limit (e.g. 5 GB, or 'no limit'); never below what it already uses. The admin is asked in their app first; nothing changes without their yes.",
+  "inputSchema": {
+   "additionalProperties": false,
+   "properties": {
+    "limit": {
+     "description": "the new size limit, e.g. 500 MB, 5 GB, or 'no limit'",
+     "type": "string"
+    },
+    "mailbox": {
+     "description": "a person's or shared mailbox: name or address",
+     "type": "string"
+    }
+   },
+   "required": [
+    "mailbox",
+    "limit"
+   ],
+   "type": "object"
+  },
+  "name": "mail_quota_set",
+  "outputSchema": {
+   "additionalProperties": false,
+   "properties": {
+    "done": {
+     "type": "string"
+    },
+    "mailbox": {
+     "additionalProperties": false,
+     "description": "the changed mailbox as the server has it now",
+     "properties": {
+      "address": {
+       "type": "string"
+      },
+      "aliases": {
+       "items": {
+        "type": "string"
+       },
+       "type": [
+        "null",
+        "array"
+       ]
+      },
+      "description": {
+       "type": "string"
+      },
+      "disabled": {
+       "type": "boolean"
+      },
+      "kind": {
+       "description": "person or shared (a group mailbox)",
+       "type": "string"
+      },
+      "member_of": {
+       "description": "people: the shared mailboxes they're in",
+       "items": {
+        "type": "string"
+       },
+       "type": [
+        "null",
+        "array"
+       ]
+      },
+      "members": {
+       "description": "shared mailboxes: who reads and sends from it",
+       "items": {
+        "type": "string"
+       },
+       "type": [
+        "null",
+        "array"
+       ]
+      },
+      "name": {
+       "type": "string"
+      },
+      "quota": {
+       "type": "string"
+      },
+      "quota_mib": {
+       "type": [
+        "null",
+        "number"
+       ]
+      },
+      "used_mib": {
+       "type": [
+        "null",
+        "number"
+       ]
+      }
+     },
+     "required": [
+      "name",
+      "kind"
+     ],
+     "type": "object"
+    },
+    "note": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "done",
+    "mailbox"
+   ],
+   "type": "object"
+  }
+ },
+ {
+  "annotations": {
+   "idempotentHint": false,
+   "readOnlyHint": true
+  },
+  "description": "Alerts firing now (most severe first): name, severity, since when, summary; silenced ones listed after.",
+  "inputSchema": {
+   "additionalProperties": false,
+   "type": "object"
+  },
+  "name": "ops_alerts",
+  "outputSchema": {
+   "additionalProperties": false,
+   "properties": {
+    "firing": {
+     "items": {
+      "additionalProperties": false,
+      "properties": {
+       "labels": {
+        "additionalProperties": {
+         "type": "string"
+        },
+        "description": "what it's about (container, service, …)",
+        "type": "object"
+       },
+       "name": {
+        "type": "string"
+       },
+       "severity": {
+        "type": "string"
+       },
+       "since": {
+        "type": "string"
+       },
+       "state": {
+        "description": "active, or suppressed (silenced or inhibited)",
+        "type": "string"
+       },
+       "summary": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "name",
+       "state",
+       "since"
+      ],
+      "type": "object"
+     },
+     "type": [
+      "null",
+      "array"
+     ]
+    },
+    "note": {
+     "type": "string"
+    },
+    "suppressed": {
+     "description": "silenced or inhibited alerts, listed after the firing ones",
+     "type": "integer"
+    }
+   },
+   "required": [
+    "firing",
+    "suppressed",
+    "note"
+   ],
+   "type": "object"
+  }
+ },
+ {
+  "annotations": {
+   "idempotentHint": false,
+   "readOnlyHint": true
+  },
+  "description": "Every app container: the deploy version, started when (≈ last deploy), restarts in 24 h, memory against its limit.",
+  "inputSchema": {
+   "additionalProperties": false,
+   "type": "object"
+  },
+  "name": "ops_apps",
+  "outputSchema": {
+   "additionalProperties": false,
+   "properties": {
+    "apps": {
+     "items": {
+      "additionalProperties": false,
+      "properties": {
+       "container": {
+        "type": "string"
+       },
+       "deploy": {
+        "description": "the deploy's version (from the container name)",
+        "type": "string"
+       },
+       "memory_mib": {
+        "type": [
+         "null",
+         "number"
+        ]
+       },
+       "memory_of_limit_pct": {
+        "type": [
+         "null",
+         "number"
+        ]
+       },
+       "restarts_24h": {
+        "type": [
+         "null",
+         "number"
+        ]
+       },
+       "role": {
+        "type": "string"
+       },
+       "service": {
+        "type": "string"
+       },
+       "started_at": {
+        "description": "≈ its last deploy or restart",
+        "type": "string"
+       }
+      },
+      "required": [
+       "container"
+      ],
+      "type": "object"
+     },
+     "type": [
+      "null",
+      "array"
+     ]
+    },
+    "note": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "apps",
+    "note"
+   ],
+   "type": "object"
+  }
+ },
+ {
+  "annotations": {
+   "idempotentHint": false,
+   "readOnlyHint": true
+  },
+  "description": "Backups: per job the last successful run and its age, whether the last run is unfinished (failed or still running); the last successful restore drill.",
+  "inputSchema": {
+   "additionalProperties": false,
+   "type": "object"
+  },
+  "name": "ops_backups",
+  "outputSchema": {
+   "additionalProperties": false,
+   "properties": {
+    "backups": {
+     "items": {
+      "additionalProperties": false,
+      "properties": {
+       "hours_since_success": {
+        "type": [
+         "null",
+         "number"
+        ]
+       },
+       "job": {
+        "type": "string"
+       },
+       "last_run": {
+        "type": "string"
+       },
+       "last_run_unfinished": {
+        "description": "the last run started after the last success: it failed, or is running now",
+        "type": "boolean"
+       },
+       "last_success": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "job",
+       "last_run_unfinished"
+      ],
+      "type": "object"
+     },
+     "type": [
+      "null",
+      "array"
+     ]
+    },
+    "days_since_restore_drill": {
+     "type": [
+      "null",
+      "number"
+     ]
+    },
+    "last_restore_drill_success": {
+     "type": "string"
+    },
+    "note": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "backups",
+    "note"
+   ],
+   "type": "object"
+  }
+ },
+ {
+  "annotations": {
+   "idempotentHint": false,
+   "readOnlyHint": true
+  },
+  "description": "TLS certificates of the instance's public sites: expiry and days left, soonest first; broken ones first.",
+  "inputSchema": {
+   "additionalProperties": false,
+   "type": "object"
+  },
+  "name": "ops_certs",
+  "outputSchema": {
+   "additionalProperties": false,
+   "properties": {
+    "certs": {
+     "items": {
+      "additionalProperties": false,
+      "properties": {
+       "days_left": {
+        "type": "number"
+       },
+       "error": {
+        "description": "the handshake failed or the certificate isn't valid",
+        "type": "string"
+       },
+       "expires": {
+        "type": "string"
+       },
+       "host": {
+        "type": "string"
+       },
+       "issuer": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "host"
+      ],
+      "type": "object"
+     },
+     "type": [
+      "null",
+      "array"
+     ]
+    }
+   },
+   "required": [
+    "certs"
+   ],
+   "type": "object"
+  }
+ },
+ {
+  "annotations": {
+   "idempotentHint": false,
+   "readOnlyHint": true
+  },
+  "description": "The server: disk, memory and CPU now and their worst in 24 h, a 24 h disk forecast, load, out-of-memory kills, up since.",
+  "inputSchema": {
+   "additionalProperties": false,
+   "type": "object"
+  },
+  "name": "ops_host",
+  "outputSchema": {
+   "additionalProperties": false,
+   "properties": {
+    "cores": {
+     "type": [
+      "null",
+      "number"
+     ]
+    },
+    "cpu_busy_max_24h_pct": {
+     "type": [
+      "null",
+      "number"
+     ]
+    },
+    "cpu_busy_pct": {
+     "description": "last 5 minutes",
+     "type": [
+      "null",
+      "number"
+     ]
+    },
+    "disk_free_gib": {
+     "type": [
+      "null",
+      "number"
+     ]
+    },
+    "disk_free_in_24h_gib": {
+     "description": "forecast from the last 6 hours; below 0: full within a day",
+     "type": [
+      "null",
+      "number"
+     ]
+    },
+    "disk_size_gib": {
+     "type": [
+      "null",
+      "number"
+     ]
+    },
+    "disk_used_max_24h_pct": {
+     "type": [
+      "null",
+      "number"
+     ]
+    },
+    "disk_used_pct": {
+     "description": "disk / used, percent",
+     "type": [
+      "null",
+      "number"
+     ]
+    },
+    "load_1m": {
+     "type": [
+      "null",
+      "number"
+     ]
+    },
+    "memory_available_min_24h_pct": {
+     "type": [
+      "null",
+      "number"
+     ]
+    },
+    "memory_available_pct": {
+     "type": [
+      "null",
+      "number"
+     ]
+    },
+    "memory_total_gib": {
+     "type": [
+      "null",
+      "number"
+     ]
+    },
+    "note": {
+     "type": "string"
+    },
+    "oom_kills_24h": {
+     "type": [
+      "null",
+      "number"
+     ]
+    },
+    "up_since": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "disk_used_pct",
+    "disk_free_gib",
+    "disk_size_gib",
+    "disk_used_max_24h_pct",
+    "disk_free_in_24h_gib",
+    "memory_available_pct",
+    "memory_available_min_24h_pct",
+    "memory_total_gib",
+    "cpu_busy_pct",
+    "cpu_busy_max_24h_pct",
+    "cores",
+    "load_1m",
+    "oom_kills_24h"
+   ],
+   "type": "object"
+  }
+ }
+]

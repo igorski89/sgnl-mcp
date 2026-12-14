@@ -260,6 +260,9 @@ func (t *Tools) sync(ctx context.Context, req *mcp.CallToolRequest, in SyncIn) (
 		return nil, SyncOut{}, fmt.Errorf("app: newsletter, vault, or empty for both")
 	}
 	if !news && !vault {
+		if in.App == "vault" && t.absent(AppVault) != "" {
+			return nil, SyncOut{}, fmt.Errorf("nothing to sync: %s", t.absent(AppVault))
+		}
 		return nil, SyncOut{}, fmt.Errorf("the gateway has no %s connection to sync", map[string]string{"": "app", "newsletter": "newsletter", "vault": "password manager"}[in.App])
 	}
 	out := SyncOut{Changes: []string{}}

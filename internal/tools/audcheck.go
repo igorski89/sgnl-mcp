@@ -43,13 +43,16 @@ type AudProbe struct {
 }
 
 func (t *Tools) audCheck(ctx context.Context, _ *mcp.CallToolRequest, _ struct{}) (*mcp.CallToolResult, AudCheckOut, error) {
-	login := auth.Token(ctx)
-	mail, err := t.Auth.MailToken(ctx)
-	if err != nil {
-		return nil, AudCheckOut{}, err
+	toks := map[string]string{"login": auth.Token(ctx)}
+	apps := map[string]string{}
+	if t.JMAP != nil {
+		mail, err := t.Auth.MailToken(ctx)
+		if err != nil {
+			return nil, AudCheckOut{}, err
+		}
+		toks["mail"] = mail
+		apps["mail"] = t.JMAP.SessionURL
 	}
-	toks := map[string]string{"login": login, "mail": mail}
-	apps := map[string]string{"mail": t.JMAP.SessionURL}
 	if t.Files != nil {
 		files, err := t.Auth.FilesToken(ctx)
 		if err != nil {

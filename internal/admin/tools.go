@@ -84,6 +84,9 @@ type Tools struct {
 	// GroupApps: what the instance's own groups open, shown when someone
 	// is added or removed (SGNL's own groups are built in).
 	GroupApps map[string]string
+	// Absent: apps not on this instance (AppMail, …) → why (NoApp, or
+	// VaultNotSetUp). Suspend, resume and offboarding skip them.
+	Absent map[string]string
 }
 
 const callTimeout = 30 * time.Second
@@ -101,7 +104,7 @@ func (t *Tools) Register(s *mcp.Server) {
 	add(t, s, &mcp.Tool{Name: "admin_audit", Annotations: ro,
 		Description: "Recent changes to accounts and groups (who changed what), newest first; optionally for one person."}, t.audit)
 	add(t, s, &mcp.Tool{Name: "admin_offboarding", Annotations: ro,
-		Description: "What does a person still have? A read-only checklist for offboarding: login account, groups, sessions and credentials; mailbox, whether mail logins are allowed, shared mailboxes; file-app account and project spaces (flags spaces where they're the only manager); their recent use of SGNL MCP. Each section says found, checked and nothing, or NOT CHECKED (with why and how to check instead); Forgejo when the gateway has its key; systems the gateway can't see (Vaultwarden, listmonk, app passwords, mail filters) are always NOT CHECKED. Changes nothing."}, t.offboarding)
+		Description: t.offboardingWhat()}, t.offboarding)
 	if t.Audit != nil {
 		add(t, s, &mcp.Tool{Name: "mcp_audit_search", Annotations: ro,
 			Description: "Search the gateway's audit trail: every tool call through SGNL MCP (people's and admins'), with the question shown, the answer given and what was done. By person, tool, time, call or target. People's own calls show only who, what and targets, never content."}, t.auditSearch)
@@ -182,17 +185,109 @@ func (t *Tools) Register(s *mcp.Server) {
 	add(t, s, &mcp.Tool{Name: "admin_logout", Annotations: d,
 		Description: "End all of a person's login sessions and app tokens now (they can log in again). Not yourself." + asks}, t.logout)
 	add(t, s, &mcp.Tool{Name: "admin_disable", Annotations: d,
-		Description: "Disable a person's account: they lose every login now (every session and token of the login server ends; app passwords in mail, Forgejo and the file app stay: admin_suspend stops those too); nothing is deleted. The admin must type the username to confirm. Not yourself." + asks}, t.disable)
+		Description: "Disable a person's account: they lose every login now (every session and token of the login server ends" + t.disableStays() + "); nothing is deleted. The admin must type the username to confirm. Not yourself." + asks}, t.disable)
 	add(t, s, &mcp.Tool{Name: "admin_enable", Annotations: w,
 		Description: "Enable a disabled account again." + asks}, t.enable)
 	add(t, s, &mcp.Tool{Name: "admin_suspend", Annotations: d,
-		Description: "Suspend a person everywhere, reversibly (sabbatical, suspected compromise): the login server (account disabled, every session and token ends), mail logins incl. app passwords (mail keeps arriving), Forgejo (web and git tokens), the file app (apps and app tokens). Nothing is deleted. Each system is read first and only changed if needed; the result lists each with ✓ or ✗. The admin must type the username to confirm. Not yourself." + asks}, t.suspend)
+		Description: "Suspend a person everywhere, reversibly (sabbatical, suspected compromise): " + t.suspendPlaces() + ". Nothing is deleted. Each system is read first and only changed if needed; the result lists each with ✓ or ✗." + t.skippedNote() + " The admin must type the username to confirm. Not yourself." + asks}, t.suspend)
 	add(t, s, &mcp.Tool{Name: "admin_resume", Annotations: w,
-		Description: "Give a suspended person their access back in the same four places (login server, mail logins, Forgejo, file app)." + asks}, t.resume)
+		Description: "Give a suspended person their access back in the same " + t.resumePlaces() + "." + asks}, t.resume)
 	if t.News != nil || t.Vault != nil {
 		add(t, s, &mcp.Tool{Name: "admin_sync", Annotations: d,
-			Description: "Match the other apps' accounts to the login server. Newsletter (listmonk): everyone in " + t.syncGroup() + " gets an account (matched by email, password login off), its status follows their login, and accounts of people no longer in the group are disabled (never deleted; API users never touched). Password manager: members and the managed groups are set from the login server's groups (new people invited by email, disabled logins revoked, synced people in none of the groups removed; people invited by hand and owners stay); an owner still confirms new members and sets collections in the vault. Default: a dry run listing the changes; apply=true makes them after the admin confirms the list (types the group name when people are removed from the vault, or the login server lists far fewer people). app: newsletter or vault for one only. Admin changes to people and groups run the adding part by themselves." + asks}, t.sync)
+			Description: "Match the other apps' accounts to the login server." + t.syncWhat() + " Default: a dry run listing the changes; apply=true makes them after the admin confirms the list (types the group name when people are removed from the vault, or the login server lists far fewer people). app: newsletter or vault for one only. Admin changes to people and groups run the adding part by themselves." + asks}, t.sync)
 	}
+}
+
+// syncWhat: what admin_sync matches, configured apps only.
+func (t *Tools) syncWhat() string {
+	s := ""
+	if t.News != nil {
+		s += " Newsletter (listmonk): everyone in " + t.syncGroup() + " gets an account (matched by email, password login off), its status follows their login, and accounts of people no longer in the group are disabled (never deleted; API users never touched)."
+	}
+	if t.Vault != nil {
+		s += " Password manager: members and the managed groups are set from the login server's groups (new people invited by email, disabled logins revoked, synced people in none of the groups removed; people invited by hand and owners stay); an owner still confirms new members and sets collections in the vault."
+	}
+	return s
+}
+
+// offboardingWhat: admin_offboarding's description, present apps only.
+func (t *Tools) offboardingWhat() string {
+	if len(t.absentList()) == 0 {
+		return "What does a person still have? A read-only checklist for offboarding: login account, groups, sessions and credentials; mailbox, whether mail logins are allowed, shared mailboxes; file-app account and project spaces (flags spaces where they're the only manager); their recent use of SGNL MCP. Each section says found, checked and nothing, or NOT CHECKED (with why and how to check instead); Forgejo when the gateway has its key; systems the gateway can't see (Vaultwarden, listmonk, app passwords, mail filters) are always NOT CHECKED. Changes nothing."
+	}
+	p := []string{"login account, groups, sessions and credentials"}
+	if t.has(AppMail) {
+		p = append(p, "mailbox, whether mail logins are allowed, shared mailboxes")
+	}
+	if t.has(AppFiles) {
+		p = append(p, "file-app account and project spaces (flags spaces where they're the only manager)")
+	}
+	p = append(p, "their recent use of SGNL MCP")
+	var blind []string
+	if t.has(AppVault) {
+		blind = append(blind, "Vaultwarden")
+	}
+	if t.has(AppNews) {
+		blind = append(blind, "listmonk")
+	}
+	if t.has(AppMail) {
+		blind = append(blind, "app passwords", "mail filters")
+	}
+	s := "What does a person still have? A read-only checklist for offboarding: " + strings.Join(p, "; ") + ". Each section says found, checked and nothing, or NOT CHECKED (with why and how to check instead)"
+	if t.has(AppForgejo) {
+		s += "; Forgejo when the gateway has its key"
+	}
+	if len(blind) > 0 {
+		s += "; systems the gateway can't see (" + strings.Join(blind, ", ") + ") are always NOT CHECKED"
+	}
+	return s + "." + t.skippedNote() + " Changes nothing."
+}
+
+// skippedNote: in descriptions, the apps not on this instance.
+func (t *Tools) skippedNote() string {
+	if a := t.absentList(); len(a) > 0 {
+		return " Not on this instance, so skipped: " + joinAnd(a) + "."
+	}
+	return ""
+}
+
+func (t *Tools) disableStays() string {
+	if a := t.tokenApps(); len(a) > 0 {
+		return "; app passwords in " + joinAnd(a) + " stay: admin_suspend stops those too"
+	}
+	return ""
+}
+
+// suspendPlaces, resumePlaces: the systems admin_suspend changes.
+func (t *Tools) suspendPlaces() string {
+	p := []string{"the login server (account disabled, every session and token ends)"}
+	if t.has(AppMail) {
+		p = append(p, "mail logins incl. app passwords (mail keeps arriving)")
+	}
+	if t.has(AppForgejo) {
+		p = append(p, "Forgejo (web and git tokens)")
+	}
+	if t.has(AppFiles) {
+		p = append(p, "the file app (apps and app tokens)")
+	}
+	return strings.Join(p, ", ")
+}
+
+func (t *Tools) resumePlaces() string {
+	p := []string{"login server"}
+	if t.has(AppMail) {
+		p = append(p, "mail logins")
+	}
+	if t.has(AppForgejo) {
+		p = append(p, "Forgejo")
+	}
+	if t.has(AppFiles) {
+		p = append(p, "file app")
+	}
+	if len(p) == 1 {
+		return "place (the login server)"
+	}
+	return numWord[len(p)] + " places (" + strings.Join(p, ", ") + ")"
 }
 
 func ptr[T any](v T) *T { return &v }
