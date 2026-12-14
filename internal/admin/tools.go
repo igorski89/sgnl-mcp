@@ -194,8 +194,24 @@ func (t *Tools) Register(s *mcp.Server) {
 		Description: "Give a suspended person their access back in the same " + t.resumePlaces() + "." + asks}, t.resume)
 	if t.News != nil || t.Vault != nil {
 		add(t, s, &mcp.Tool{Name: "admin_sync", Annotations: d,
-			Description: "Match the other apps' accounts to the login server." + t.syncWhat() + " Default: a dry run listing the changes; apply=true makes them after the admin confirms the list (types the group name when people are removed from the vault, or the login server lists far fewer people). app: newsletter or vault for one only. Admin changes to people and groups run the adding part by themselves." + asks}, t.sync)
+			Description: "Match the other apps' accounts to the login server." + t.syncWhat() + " Default: a dry run listing the changes; apply=true makes them after the admin confirms the list (types the group name when " + t.syncTyped() + ")." + t.syncOne() + " Admin changes to people and groups run the adding part by themselves." + asks}, t.sync)
 	}
+}
+
+// syncTyped: when admin_sync's confirmation asks for the group name.
+func (t *Tools) syncTyped() string {
+	if t.Vault != nil {
+		return "people are removed from the vault, or the login server lists far fewer people"
+	}
+	return "the login server lists far fewer people"
+}
+
+// syncOne: the app argument, only when there are two to choose from.
+func (t *Tools) syncOne() string {
+	if t.News != nil && t.Vault != nil {
+		return " app: newsletter or vault for one only."
+	}
+	return ""
 }
 
 // syncWhat: what admin_sync matches, configured apps only.

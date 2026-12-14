@@ -342,7 +342,7 @@ func main() {
 		if id == "" {
 			log.Fatal("sgnl-mcp: SGNL_MCP_SELF_ACCOUNT needs SGNL_MCP_ADMIN_CLIENT_ID (and _WRITE_ for logging out)")
 		}
-		t.Self = &admin.Self{Read: &admin.Client{Base: cfg.Issuer + "/api/admin", TokenURL: gw.TokenURL(), ID: id,
+		t.Self = &admin.Self{Absent: admin.AbsentFromEnv(os.Getenv), Read: &admin.Client{Base: cfg.Issuer + "/api/admin", TokenURL: gw.TokenURL(), ID: id,
 			Secret: os.Getenv("SGNL_MCP_ADMIN_CLIENT_SECRET"), Scope: "authelia.admin.read", HTTP: &http.Client{Timeout: 20 * time.Second}, Now: time.Now}}
 		if wid != "" {
 			t.Self.Write = &admin.Client{Base: cfg.Issuer + "/api/admin", TokenURL: gw.TokenURL(), ID: wid,
@@ -385,13 +385,7 @@ func main() {
 			Scope: "authelia.admin.read", HTTP: &http.Client{Timeout: 20 * time.Second}, Now: time.Now}}
 		// The apps this instance doesn't run (their URL unset): admin_suspend
 		// and admin_offboarding skip them, saying so.
-		at.Absent = map[string]string{}
-		for app, k := range map[string]string{admin.AppMail: "SGNL_MCP_JMAP_URL", admin.AppFiles: "SGNL_MCP_OPENCLOUD_URL",
-			admin.AppForgejo: "SGNL_MCP_FORGEJO_URL", admin.AppVault: "SGNL_MCP_VAULT_URL", admin.AppNews: "SGNL_MCP_NEWSLETTER_URL"} {
-			if os.Getenv(k) == "" {
-				at.Absent[app] = admin.NoApp(app)
-			}
-		}
+		at.Absent = admin.AbsentFromEnv(os.Getenv)
 		what := "views of accounts, groups, login attempts and account changes"
 		if g := os.Getenv("SGNL_MCP_GRAFANA_URL"); g != "" {
 			if cfg.GrafanaAudience == "" {

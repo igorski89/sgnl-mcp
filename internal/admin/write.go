@@ -38,6 +38,25 @@ var defaultApps = map[string]string{
 	invitedGroup:    "only the login portal's settings page (set-up)",
 }
 
+// allApps: sgnl_users' built-in meaning, naming only the apps this
+// instance runs (a vault that isn't set up yet still runs).
+func (t *Tools) allApps() string {
+	if len(t.absentList()) == 0 {
+		return defaultApps[usersGroup]
+	}
+	var a []string
+	if t.has(AppMail) {
+		a = append(a, "mail", "calendar")
+	}
+	if t.has(AppFiles) {
+		a = append(a, "files")
+	}
+	if t.has(AppVault) || t.absent(AppVault) == VaultNotSetUp {
+		a = append(a, "passwords")
+	}
+	return "ALL the company's apps (" + strings.Join(append(a, "…"), ", ") + ")"
+}
+
 // freeBusyNote: where everyone's free/busy is shared by an operator sync,
 // a new person is in it only once the sync has run for them.
 func (t *Tools) freeBusyNote() string {
@@ -167,6 +186,9 @@ func (t *Tools) mark(email string) string {
 // apps: what a group opens, as the person reads it.
 func (t *Tools) apps(g string) string {
 	a := t.GroupApps[g]
+	if a == "" && g == usersGroup {
+		a = t.allApps()
+	}
 	if a == "" {
 		a = defaultApps[g]
 	}

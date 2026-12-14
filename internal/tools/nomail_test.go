@@ -51,3 +51,26 @@ func TestNoMailServerNoMailTools(t *testing.T) {
 		}
 	}
 }
+
+// logout_everywhere names only the credentials of apps the instance runs.
+func TestLogoutEverywhereWithoutMail(t *testing.T) {
+	ac := &admin.Client{Base: "http://x", TokenURL: "http://x/token", ID: "c", Secret: "s"}
+	self := admin.SelfForTest(ac, ac, nil)
+	self.Absent = map[string]string{admin.AppMail: admin.NoApp(admin.AppMail), admin.AppForgejo: admin.NoApp(admin.AppForgejo)}
+	s := mcp.NewServer(&mcp.Implementation{Name: "u"}, nil)
+	(&Tools{Auth: fakeTokens{}, Access: Access{All: true}, Self: self}).Register(s)
+	r, err := connect(t, s).ListTools(context.Background(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tool := range r.Tools {
+		if tool.Name != "logout_everywhere" {
+			continue
+		}
+		if want := "(you log in again). The file app's app tokens keep working."; !strings.Contains(tool.Description, want) {
+			t.Errorf("%q lacks %q", tool.Description, want)
+		}
+		return
+	}
+	t.Error("no logout_everywhere")
+}

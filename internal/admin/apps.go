@@ -32,6 +32,18 @@ func NoApp(app string) string {
 	return "not on this instance"
 }
 
+// AbsentFromEnv: NoApp for each app whose URL variable is unset.
+func AbsentFromEnv(getenv func(string) string) map[string]string {
+	out := map[string]string{}
+	for app, k := range map[string]string{AppMail: "SGNL_MCP_JMAP_URL", AppFiles: "SGNL_MCP_OPENCLOUD_URL",
+		AppForgejo: "SGNL_MCP_FORGEJO_URL", AppVault: "SGNL_MCP_VAULT_URL", AppNews: "SGNL_MCP_NEWSLETTER_URL"} {
+		if getenv(k) == "" {
+			out[app] = NoApp(app)
+		}
+	}
+	return out
+}
+
 // VaultNotSetUp: the vault runs, but its organisation (and so its API
 // key) doesn't exist yet.
 const VaultNotSetUp = "the password manager isn't set up yet: an owner creates the organisation after the first login, then its API key is stored for the gateway"
@@ -81,3 +93,20 @@ func (t *Tools) tokenApps() []string {
 }
 
 var numWord = []string{"zero", "one", "two", "three", "four"}
+
+// StillWorking: the credentials other apps issue themselves, which a
+// login-server logout leaves working, present apps only. asked: the
+// wording of the question to the person.
+func (s *Self) StillWorking(asked bool) string {
+	var c []string
+	if s.Absent[AppMail] == "" {
+		c = append(c, map[bool]string{false: "Mail app passwords", true: "app passwords of mail apps"}[asked])
+	}
+	if s.Absent[AppForgejo] == "" {
+		c = append(c, "Forgejo git tokens")
+	}
+	if s.Absent[AppFiles] == "" {
+		c = append(c, "the file app's app tokens")
+	}
+	return joinAnd(c)
+}

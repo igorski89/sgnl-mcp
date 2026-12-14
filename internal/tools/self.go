@@ -3,6 +3,7 @@ package tools
 import (
 	"context"
 	"fmt"
+	"strings"
 
 	"github.com/igorski89/sgnl-mcp/internal/admin"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -25,7 +26,11 @@ func (t *Tools) logoutEverywhere(ctx context.Context, req *mcp.CallToolRequest, 
 	if err != nil {
 		return nil, LogoutOut{}, err
 	}
-	q := fmt.Sprintf("Log %s out EVERYWHERE now? Every SGNL login session and token of yours ends: browsers, phone and desktop apps that log in with SGNL, and this AI app too (you'll log in again here).\n\nStill working afterwards: app passwords of mail apps, Forgejo git tokens and the file app's app tokens. Do this after losing a device, or if you think someone else is logged in as you.", me)
+	still := ""
+	if w := t.Self.StillWorking(true); w != "" {
+		still = "Still working afterwards: " + w + ". "
+	}
+	q := fmt.Sprintf("Log %s out EVERYWHERE now? Every SGNL login session and token of yours ends: browsers, phone and desktop apps that log in with SGNL, and this AI app too (you'll log in again here).\n\n%sDo this after losing a device, or if you think someone else is logged in as you.", me, still)
 	res, ok, err := t.confirm(ctx, req, q, me)
 	if err != nil || res != nil {
 		return res, LogoutOut{}, err
@@ -37,5 +42,14 @@ func (t *Tools) logoutEverywhere(ctx context.Context, req *mcp.CallToolRequest, 
 		return nil, LogoutOut{}, err
 	}
 	return nil, LogoutOut{Done: "logged out everywhere",
-		Note: "Every SGNL login session and token ended, this connection's too: the next request here asks the person to log in again. Mail app passwords, Forgejo git tokens and the file app's app tokens still work: if a device with one is lost, ask whoever runs the instance to remove them."}, nil
+		Note: "Every SGNL login session and token ended, this connection's too: the next request here asks the person to log in again." +
+			keep(t.Self.StillWorking(false), " still work: if a device with one is lost, ask whoever runs the instance to remove them.")}, nil
+}
+
+// keep: " <What><tail>" (a sentence), or "" when nothing outlives a logout.
+func keep(what, tail string) string {
+	if what == "" {
+		return ""
+	}
+	return " " + strings.ToUpper(what[:1]) + what[1:] + tail
 }

@@ -129,14 +129,16 @@ func TestAdminDescriptionsWithoutOtherApps(t *testing.T) {
 	at.Mail, at.MailWrite, at.Files, at.Drive, at.Forgejo, at.Vault = nil, nil, nil, nil, nil, nil
 	at.Absent = map[string]string{AppMail: NoApp(AppMail), AppFiles: NoApp(AppFiles), AppForgejo: NoApp(AppForgejo), AppVault: VaultNotSetUp}
 	got := string(toolsJSON(t, at))
-	for _, bad := range []string{"mail logins", "Forgejo (web", "file app (apps", "Password manager: members", "mail_mailbox", "files_space"} {
+	for _, bad := range []string{"mail logins", "Forgejo (web", "file app (apps", "Password manager: members", "mail_mailbox", "files_space",
+		"removed from the vault", "app: newsletter or vault"} {
 		if strings.Contains(got, bad) {
 			t.Errorf("mentions %q", bad)
 		}
 	}
 	for _, want := range []string{"the login server (account disabled, every session and token ends). Nothing is deleted.",
 		"Not on this instance, so skipped: mail, Forgejo, the file app and the password manager.",
-		"their access back in the same place (the login server)", "Newsletter (listmonk)"} {
+		"their access back in the same place (the login server)", "Newsletter (listmonk)",
+		"types the group name when the login server lists far fewer people)."} {
 		if !strings.Contains(got, want) {
 			t.Errorf("lacks %q", want)
 		}
@@ -170,5 +172,42 @@ func TestSuspendNoteCountsPlaces(t *testing.T) {
 	}
 	if n := (&Tools{}).suspendNote(); n != "Mail app passwords, Forgejo git tokens and OpenCloud app tokens still work: for someone leaving, use admin_suspend (all four places)." {
 		t.Error(n)
+	}
+}
+
+// sgnl_users' built-in meaning names only the apps the instance runs; with
+// all of them it reads as before.
+func TestAllAppsMeaning(t *testing.T) {
+	if got := allApps().apps(usersGroup); got != "sgnl_users: "+defaultApps[usersGroup] {
+		t.Errorf("all apps: %s", got)
+	}
+	cases := []struct {
+		absent map[string]string
+		want   string
+	}{
+		{map[string]string{AppMail: NoApp(AppMail)}, "sgnl_users: ALL the company's apps (files, passwords, …)"},
+		{map[string]string{AppMail: NoApp(AppMail), AppVault: VaultNotSetUp}, "sgnl_users: ALL the company's apps (files, passwords, …)"},
+		{map[string]string{AppFiles: NoApp(AppFiles), AppVault: NoApp(AppVault)}, "sgnl_users: ALL the company's apps (mail, calendar, …)"},
+	}
+	for _, c := range cases {
+		if got := (&Tools{Absent: c.absent}).apps(usersGroup); got != c.want {
+			t.Errorf("%v: %s", c.absent, got)
+		}
+	}
+	if got := (&Tools{Absent: map[string]string{AppMail: NoApp(AppMail)}, GroupApps: map[string]string{usersGroup: "ours"}}).apps(usersGroup); got != "sgnl_users: ours" {
+		t.Errorf("the instance's own meaning wins: %s", got)
+	}
+}
+
+// What a login-server logout leaves working: present apps only.
+func TestStillWorking(t *testing.T) {
+	if got := (&Self{}).StillWorking(false); got != "Mail app passwords, Forgejo git tokens and the file app's app tokens" {
+		t.Errorf("all: %s", got)
+	}
+	if got := (&Self{Absent: map[string]string{AppMail: NoApp(AppMail)}}).StillWorking(true); got != "Forgejo git tokens and the file app's app tokens" {
+		t.Errorf("no mail: %s", got)
+	}
+	if got := (&Self{Absent: AbsentFromEnv(func(string) string { return "" })}).StillWorking(false); got != "" {
+		t.Errorf("none: %s", got)
 	}
 }

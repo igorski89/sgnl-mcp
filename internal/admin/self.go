@@ -17,6 +17,9 @@ import (
 type Self struct {
 	Read  *Client // authelia.admin.read
 	Write *Client // authelia.admin.write (nil: no logout)
+	// Absent: the apps not on this instance (as Tools.Absent), so the
+	// logout texts name only credentials that exist.
+	Absent map[string]string
 	// current: who the caller is (tests); nil: auth.Current.
 	current func(context.Context) (auth.Claims, bool)
 }
