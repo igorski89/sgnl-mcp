@@ -90,6 +90,31 @@ func TestAvailability(t *testing.T) {
 	}
 }
 
+// Stalwart 1.3.2 on refuses with a method-level "forbidden" where it gave an
+// empty list: that person gets the same error, never "free"; others are
+// still answered.
+func TestAvailabilityForbidden(t *testing.T) {
+	f := &fakeCal{events: map[string]map[string]any{}, forbidAvail: map[string]bool{"zoe": true}}
+	cs := inviteSession(t, f, nil)
+	txt, isErr := callTool(t, cs, "availability_get", map[string]any{"people": []string{"zoe", "hugo"}, "from": "2026-12-03T08:00", "to": "2026-12-03T12:30"})
+	if isErr {
+		t.Fatal(txt)
+	}
+	var out AvailabilityOut
+	if err := json.Unmarshal([]byte(txt), &out); err != nil {
+		t.Fatal(err)
+	}
+	if len(out.People) != 2 || len(f.avail) != 2 {
+		t.Fatalf("%s / %v", txt, f.avail)
+	}
+	if z := out.People[0]; z.Email != "zoe@co.example" || z.Error != noAvailability || len(z.Busy) != 0 {
+		t.Errorf("zoe: %+v", z)
+	}
+	if h := out.People[1]; h.Error != "" || len(h.Busy) != 1 {
+		t.Errorf("hugo: %+v", h)
+	}
+}
+
 func TestAvailabilityNote(t *testing.T) {
 	for _, shared := range []bool{false, true} {
 		f := &fakeCal{events: map[string]map[string]any{}}

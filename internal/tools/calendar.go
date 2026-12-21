@@ -3,6 +3,7 @@ package tools
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log/slog"
 	"maps"
@@ -579,7 +580,7 @@ func (t *Tools) availabilityGet(ctx context.Context, _ *mcp.CallToolRequest, in 
 			// free/busy-only share doesn't make their account "shared" (no
 			// accountId in Principal/get), so that can't be the test.
 			if !p.Capabilities[jmap.Calendars].MayGetAvailability {
-				pa.Error = "the mail server doesn't let you see their availability"
+				pa.Error = noAvailability
 				break
 			}
 			calAcct := s.PrimaryAccounts[jmap.Calendars]
@@ -589,6 +590,13 @@ func (t *Tools) availabilityGet(ctx context.Context, _ *mcp.CallToolRequest, in 
 			}
 			r, err := t.JMAP.Invoke(ctx, tok, s, principalUsing, jmap.Call{Method: "Principal/getAvailability", Args: map[string]any{
 				"accountId": calAcct, "id": p.ID, "utcStart": from.UTC().Format("2006-01-02T15:04:05Z"), "utcEnd": to.UTC().Format("2006-01-02T15:04:05Z")}})
+			// Stalwart 1.3.2 on: "forbidden" when the person may not see
+			// it (before: an empty list, which mayGetAvailability catches).
+			var me *jmap.MethodError
+			if errors.As(err, &me) && me.Type == "forbidden" {
+				pa.Error = noAvailability
+				break
+			}
 			if err != nil {
 				pa.Error = err.Error()
 				break
@@ -609,6 +617,9 @@ func (t *Tools) availabilityGet(ctx context.Context, _ *mcp.CallToolRequest, in 
 	}
 	return nil, out, nil
 }
+
+// noAvailability: someone's free/busy the person may not see.
+const noAvailability = "the mail server doesn't let you see their availability"
 
 // ---- calendar_list: the person's calendars and those shared with them.
 

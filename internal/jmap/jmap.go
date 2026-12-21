@@ -585,6 +585,15 @@ func checkInvite(call Call) error {
 
 // Invoke sends calls in one request and returns each response's
 // arguments by call index. A method error fails the whole request.
+// MethodError: a method-level error ["error", {"type": ...}, id] (RFC 8620
+// 3.6.2), e.g. "forbidden". Its text is the server's object as sent.
+type MethodError struct {
+	Type string
+	raw  string
+}
+
+func (e *MethodError) Error() string { return "mail server: " + e.raw }
+
 func (c *Client) Invoke(ctx context.Context, token string, s *Session, using []string, calls ...Call) ([]json.RawMessage, error) {
 	mc := make([]any, len(calls))
 	for i, call := range calls {
@@ -613,7 +622,13 @@ func (c *Client) Invoke(ctx context.Context, token string, s *Session, using []s
 		_ = json.Unmarshal(mr[0], &name)
 		_ = json.Unmarshal(mr[2], &id)
 		if name == "error" {
-			return nil, fmt.Errorf("mail server: %s", strings.TrimSpace(string(mr[1])))
+			me := &MethodError{raw: strings.TrimSpace(string(mr[1]))}
+			var e struct {
+				Type string `json:"type"`
+			}
+			_ = json.Unmarshal(mr[1], &e)
+			me.Type = e.Type
+			return nil, me
 		}
 		// A call can be followed by implicit responses under the same id
 		// (EmailSubmission/set's onSuccessUpdateEmail adds an Email/set):

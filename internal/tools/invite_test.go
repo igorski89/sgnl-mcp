@@ -29,6 +29,9 @@ type fakeCal struct {
 	shared map[string]map[string]map[string]any
 	// avail: Principal/getAvailability calls (their args)
 	avail []map[string]any
+	// forbidAvail: principals whose free/busy Principal/getAvailability
+	// refuses with "forbidden" (Stalwart 1.3.2 on) though mayGetAvailability.
+	forbidAvail map[string]bool
 }
 
 func (f *fakeCal) serve(t *testing.T) *httptest.Server {
@@ -112,7 +115,7 @@ func (f *fakeCal) serve(t *testing.T) *httptest.Server {
 			case "Principal/query":
 				q, _ := args["filter"].(map[string]any)["text"].(string)
 				ids := []string{}
-				for _, p := range []string{"hugo", "anna"} {
+				for _, p := range []string{"hugo", "anna", "zoe"} {
 					if strings.Contains(p, strings.ToLower(q)) {
 						ids = append(ids, p)
 					}
@@ -134,6 +137,10 @@ func (f *fakeCal) serve(t *testing.T) *httptest.Server {
 				res = map[string]any{"list": list}
 			case "Principal/getAvailability":
 				f.avail = append(f.avail, args)
+				if f.forbidAvail[args["id"].(string)] {
+					out = append(out, []any{"error", map[string]any{"type": "forbidden"}, id})
+					continue
+				}
 				res = map[string]any{"list": []any{map[string]any{"utcStart": "2026-12-03T09:00:00Z", "utcEnd": "2026-12-03T10:00:00Z", "busyStatus": "confirmed"}}}
 			case "Email/get":
 				res = map[string]any{"list": f.mails}
