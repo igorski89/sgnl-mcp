@@ -194,6 +194,21 @@ a login lands in: an alias like newhire@ on an admin's account would put
 the new hire into it. Aliases are changed only by the operator, on the
 server, and the guard refuses any update carrying them.
 
+Inbound mail waiting after a mail server outage, where inbound mail comes
+through AWS SES (stored in S3, relayed by a forwarder, parked in a queue
+after failed tries): with `SGNL_MCP_MAIL_REPLAY_FUNCTION` (the operator's
+replay function in AWS Lambda, a bare name), `SGNL_MCP_MAIL_REPLAY_REGION`
+and an AWS key `SGNL_MCP_MAIL_REPLAY_AWS_ACCESS_KEY_ID` /
+`_SECRET_ACCESS_KEY` that may only invoke that one function
+(`lambda:InvokeFunction`), `mail_inbound_waiting` (how many, read-only) and
+`mail_inbound_replay` (confirmed by the admin) appear; with none of the four
+set they don't, and some without the others stops the gateway at start.
+The gateway sends only `{"action":"status"}` or `{"action":"replay"}`,
+signed with SigV4 (no AWS SDK), and gets counts back: never addresses,
+subjects or content, and the function's error text isn't passed on. One
+replay run lasts up to about a minute (the call's limit is 90 s); when more
+are waiting the answer says to run it again, each run confirmed.
+
 Project spaces (file app), with `SGNL_MCP_ADMIN_SPACES=1` and
 `SGNL_MCP_OPENCLOUD_URL`: `files_spaces` (project spaces with members,
 roles, quota and use), and, each confirmed: `files_space_create` (the admin

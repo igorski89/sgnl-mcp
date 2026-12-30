@@ -27,6 +27,8 @@ Keep it separate from your everyday connection, and connect it only when you nee
 | See the mailboxes: shared ones and their members, people's addresses and aliases, space used; the outgoing mail queue | No (never any mail content) |
 | **Add someone to a shared mailbox / remove them** | **Yes**: you see the mailbox, who's in it and what they gain or lose |
 | **Set a mailbox's size limit** | **Yes**: you see the limit now, the new one and what it uses |
+| See how much incoming mail is waiting in AWS after a mail server outage | No (counts only) |
+| **Deliver that waiting mail to the mail server** | **Yes**: you see how many are waiting |
 | **Invite a new person** | **Yes**: you see the name, their future address and where the set-up link goes |
 | **Finish an invitation** | **Yes**: you see the address and the groups, with what each opens |
 | **Add someone to groups / remove them** | **Yes**: you see what each group opens or what they lose |
@@ -148,6 +150,18 @@ You can't log out, disable or suspend yourself here.
 
 - **Never mail content:** the assistant sees mailboxes, members, addresses, aliases, space used and the outgoing queue (sender, recipients, status, the receiving server's reply). It never sees what a mail says.
 - **"Was it delivered?":** only mail still waiting in the queue shows up, e.g. a server that keeps refusing it and the reason. An empty answer means it was handed on: there's no delivery history. Outgoing mail goes through a relay service, so a bounce comes back later as a mail to the sender.
+
+### Mail that arrived while the mail server was down
+
+*Only where the instance receives mail through AWS and its operator has set up the replay; otherwise the assistant doesn't offer it.*
+
+> "Is any incoming mail waiting after the outage?"
+>
+> "The mail server is back: deliver the waiting mail."
+
+- Mail that couldn't be handed to the mail server waits in AWS for 14 days. The assistant sees only how many, never senders, subjects or content. (This is incoming mail; the outgoing queue is the question above.)
+- **Delivering it** asks you first and shows how many are waiting. One run takes up to a minute; if more are left, the assistant says so and runs again after you confirm again.
+- Mail the server refuses for every recipient (e.g. an address that doesn't exist) stays waiting; running again won't change that. If the run stops because the mail server still can't be reached, check the apps (*"Is the mail server up?"*) and try again later.
 
 ### Changing mailboxes
 

@@ -87,9 +87,20 @@ type Tools struct {
 	// Absent: apps not on this instance (AppMail, …) → why (NoApp, or
 	// VaultNotSetUp). Suspend, resume and offboarding skip them.
 	Absent map[string]string
+	// Replay: the operator's function that replays inbound mail waiting in
+	// AWS (nil: no mail_inbound_waiting, mail_inbound_replay).
+	Replay *Replay
 }
 
 const callTimeout = 30 * time.Second
+
+// timeoutFor: a call's time limit; a replay run alone takes up to a minute.
+func timeoutFor(tool string) time.Duration {
+	if tool == "mail_inbound_replay" {
+		return replayCallTimeout
+	}
+	return callTimeout
+}
 
 func (t *Tools) Register(s *mcp.Server) {
 	ro := &mcp.ToolAnnotations{ReadOnlyHint: true}
@@ -130,6 +141,10 @@ func (t *Tools) Register(s *mcp.Server) {
 		add(t, s, &mcp.Tool{Name: "mail_delivery", Annotations: ro,
 			Description: "Was mail to this address delivered? Shows anything to it still queued or failing, and explains what an empty answer means." + noContent}, t.delivery)
 	}
+	if t.Replay != nil {
+		add(t, s, &mcp.Tool{Name: "mail_inbound_waiting", Annotations: ro,
+			Description: "Inbound mail waiting in AWS: mail received for the company's addresses that couldn't be handed to the mail server (e.g. during an outage), kept 14 days. Counts only, never senders, subjects or content. Outbound mail is mail_queue."}, t.inboundWaiting)
+	}
 	if t.Files != nil {
 		add(t, s, &mcp.Tool{Name: "files_spaces", Annotations: ro,
 			Description: "The file app's project spaces: name, size limit and use, members with their roles (viewer, editor, manager), and whether you manage it. Never file contents."}, t.filesSpaces)
@@ -152,6 +167,10 @@ func (t *Tools) Register(s *mcp.Server) {
 		}
 		add(t, s, &mcp.Tool{Name: "mail_quota_set", Annotations: w,
 			Description: "Set a mailbox's size limit (e.g. 5 GB, or 'no limit'); never below what it already uses." + asks}, t.quotaSet)
+	}
+	if t.Replay != nil && t.Ask != nil {
+		add(t, s, &mcp.Tool{Name: "mail_inbound_replay", Annotations: &mcp.ToolAnnotations{DestructiveHint: ptr(false), OpenWorldHint: ptr(true)},
+			Description: "After a mail server outage, once it's up again: deliver the inbound mail waiting in AWS (mail_inbound_waiting) to the mail server. One run takes up to a minute; when more are waiting it says so: run it again. Mail the server refuses (e.g. an unknown address) stays waiting. Counts only, never senders, subjects or content." + asks}, t.inboundReplay)
 	}
 	if t.Files != nil && t.Ask != nil {
 		add(t, s, &mcp.Tool{Name: "files_space_create", Annotations: w,
@@ -356,7 +375,7 @@ func add[In, Out any](t *Tools, s *mcp.Server, tool *mcp.Tool, h mcp.ToolHandler
 			l.Error("admin call refused", "outcome", "not auditable", "error", aerr.Error())
 			return nil, zero, aerr
 		}
-		ctx, cancel := context.WithTimeout(ctx, callTimeout)
+		ctx, cancel := context.WithTimeout(ctx, timeoutFor(tool.Name))
 		defer cancel()
 		defer func() {
 			if p := recover(); p != nil {

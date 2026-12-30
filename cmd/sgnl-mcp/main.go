@@ -71,6 +71,10 @@
 //	SGNL_MCP_MAIL_GROUP_CREATE set (1): also mail_group_create (a new shared mailbox); needs
 //	                        the mail server's group-create exemption and sysAccountCreate
 //	SGNL_MCP_MAIL_PROTECTED mail accounts never changed (default mcp-gateway,ses-relay)
+//	SGNL_MCP_MAIL_REPLAY_FUNCTION  the operator's AWS Lambda function (a bare name) that replays
+//	SGNL_MCP_MAIL_REPLAY_REGION    inbound mail parked in AWS after a mail server outage, its region,
+//	SGNL_MCP_MAIL_REPLAY_AWS_ACCESS_KEY_ID      and a key that may only invoke it: all four set,
+//	SGNL_MCP_MAIL_REPLAY_AWS_SECRET_ACCESS_KEY  mail_inbound_waiting and mail_inbound_replay (confirmed)
 //	SGNL_MCP_ADMIN_SPACES   set (1), with SGNL_MCP_OPENCLOUD_URL: files_spaces and the project
 //	                        space changes (create, members, quota) on the admin endpoint,
 //	                        as the admin (their own OpenCloud token; Admin role by group)
@@ -411,6 +415,16 @@ func main() {
 			}
 		} else if os.Getenv("SGNL_MCP_STALWART_WRITE_API_KEY") != "" {
 			log.Fatal("sgnl-mcp: SGNL_MCP_STALWART_WRITE_API_KEY needs SGNL_MCP_STALWART_API_KEY too")
+		}
+		rp, err := admin.NewReplay(os.Getenv("SGNL_MCP_MAIL_REPLAY_FUNCTION"), os.Getenv("SGNL_MCP_MAIL_REPLAY_REGION"),
+			os.Getenv("SGNL_MCP_MAIL_REPLAY_AWS_ACCESS_KEY_ID"), os.Getenv("SGNL_MCP_MAIL_REPLAY_AWS_SECRET_ACCESS_KEY"))
+		if err != nil {
+			log.Fatal("sgnl-mcp: " + err.Error())
+		}
+		if rp != nil {
+			at.Replay = rp
+			at.Ask = t.Asker()
+			what += ", inbound mail waiting in AWS after an outage and its replay (confirmed by the admin; counts only)"
 		}
 		if len(at.CertHosts) > 0 {
 			what += ", certificate expiry"
