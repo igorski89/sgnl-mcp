@@ -10,5 +10,5 @@ var AuditClear = map[string]bool{
 	"tool": true, "since": true, "until": true, "target": true, "call": true, "apply": true,
 	// results
 	"done": true, "note": true, "count": true, "sync": true, "changes": true, "failed": true, "steps": true, "vault": true, "app": true,
-	"waiting": true, "in_flight": true, "delivered": true, "refused": true, "reasons": true, "stopped": true, "more": true,
+	"waiting": true, "in_flight": true, "delivered": true, "refused": true, "reasons": true, "stopped": true, "more": true, "still_waiting": true,
 }

@@ -183,8 +183,8 @@ func TestInboundReplay(t *testing.T) {
 	if isErr || f.runs() != 1 {
 		t.Fatalf("%v %s", isErr, txt)
 	}
-	for _, w := range []string{`"delivered":5`, `"refused":1`, `"failed":1`, `"waiting":2`, `"more":false`, "Delivered 5 mails", "refused 1 mail for every recipient",
-		"1 mail not delivered this time (the mail server said try later: 1)", "Still waiting: 2."} {
+	for _, w := range []string{`"delivered":5`, `"refused":1`, `"failed":1`, `"still_waiting":2`, `"more":false`, "Delivered 5 mails", "refused 1 mail for every recipient",
+		"1 mail not delivered this time (the mail server said try later: 1)", "Still waiting of what this run tried: 2."} {
 		if !strings.Contains(txt, w) {
 			t.Errorf("missing %q in %s", w, txt)
 		}
@@ -198,7 +198,7 @@ func TestInboundReplay(t *testing.T) {
 		f.replay = `{"delivered":40,"refused":0,"failed":3,"reasons":{"unreachable":3,"x@y.example":2},"stopped":"time","more":true,"waiting":60,"in_flight":0}`
 	})
 	txt, _ = call(t, cs, "mail_inbound_replay", nil)
-	if !strings.Contains(txt, "run mail_inbound_replay again") || !strings.Contains(txt, `"stopped":"time"`) || strings.Contains(txt, "x@y") || !strings.Contains(txt, `"other":2`) {
+	if !strings.Contains(txt, "run mail_inbound_replay again") || !strings.Contains(txt, `"still_waiting":3`) || !strings.Contains(txt, "plus the mail it didn't get to") || !strings.Contains(txt, `"stopped":"time"`) || strings.Contains(txt, "x@y") || !strings.Contains(txt, `"other":2`) {
 		t.Fatal(txt)
 	}
 	f.set(func() {

@@ -192,8 +192,7 @@ type replayRun struct {
 	Failed    int            `json:"failed"`
 	Reasons   map[string]int `json:"reasons"`
 	Stopped   *string        `json:"stopped"`
-	More      bool           `json:"more"`
-	replayStatus
+	More      bool           `json:"more"` // AWS's waiting and in_flight lag: not used
 }
 
 func (r *Replay) status(ctx context.Context) (replayStatus, error) {
@@ -248,8 +247,7 @@ type InboundReplayOut struct {
 	Reasons   map[string]int `json:"reasons,omitempty" jsonschema:"why the failed ones failed: unreachable, login, temporary, missing, other"`
 	Stopped   string         `json:"stopped,omitempty" jsonschema:"why the run ended early: unreachable, login, time (more are waiting: run again)"`
 	More      bool           `json:"more" jsonschema:"more are waiting that this run didn't get to: run again"`
-	Waiting   int            `json:"waiting" jsonschema:"still waiting after this run"`
-	InFlight  int            `json:"in_flight,omitempty"`
+	Waiting   int            `json:"still_waiting" jsonschema:"of the mail this run tried, how much is still waiting (refused + failed); with more, there is other mail besides"`
 	Note      string         `json:"note"`
 }
 
@@ -267,7 +265,7 @@ func (t *Tools) inboundReplay(ctx context.Context, req *mcp.CallToolRequest, _ s
 		return nil, InboundReplayOut{}, err
 	}
 	if s.Waiting <= 0 {
-		return nil, InboundReplayOut{Waiting: 0, InFlight: max(s.InFlight, 0), Note: "Nothing to replay. " + waitingNote(s)}, nil
+		return nil, InboundReplayOut{Note: "Nothing to replay. " + waitingNote(s)}, nil
 	}
 	q := confirm.Q("Deliver the inbound mail waiting in AWS to the mail server now?",
 		mails(s.Waiting)+" waiting",
@@ -290,7 +288,9 @@ func (t *Tools) inboundReplay(ctx context.Context, req *mcp.CallToolRequest, _ s
 
 func replayOut(r replayRun) InboundReplayOut {
 	o := InboundReplayOut{Delivered: max(r.Delivered, 0), Refused: max(r.Refused, 0), Failed: max(r.Failed, 0),
-		More: r.More, Waiting: max(r.Waiting, 0), InFlight: max(r.InFlight, 0)}
+		More: r.More}
+	// From this run, not AWS's queue counters: those lag up to a minute.
+	o.Waiting = o.Refused + o.Failed
 	// Only the known reasons, by name; anything else counts as other.
 	for k, n := range r.Reasons {
 		if n <= 0 {
@@ -341,11 +341,11 @@ func replayOut(r replayRun) InboundReplayOut {
 	if o.More {
 		note = append(note, "More are waiting that this run didn't get to: run mail_inbound_replay again (the admin confirms each run).")
 	}
-	w := fmt.Sprintf("Still waiting: %d.", o.Waiting)
-	if o.InFlight > 0 {
-		w = fmt.Sprintf("Still waiting: %d, and %d being handed over right now.", o.Waiting, o.InFlight)
+	w := fmt.Sprintf("Still waiting of what this run tried: %d.", o.Waiting)
+	if o.More {
+		w = fmt.Sprintf("Still waiting of what this run tried: %d, plus the mail it didn't get to.", o.Waiting)
 	}
-	note = append(note, w, "Done with the admin's confirmation.")
+	note = append(note, w, "(mail_inbound_waiting's count lags up to a minute behind a run.) Done with the admin's confirmation.")
 	o.Note = strings.Join(note, " ")
 	return o
 }
