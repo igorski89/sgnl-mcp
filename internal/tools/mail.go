@@ -3,6 +3,7 @@ package tools
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"path"
 	"regexp"
@@ -528,6 +529,9 @@ func (t *Tools) mailAttachmentRead(ctx context.Context, _ *mcp.CallToolRequest, 
 		return nil, MailAttachmentOut{}, err
 	}
 	text, err := textx.Extract(a.Name, a.Type, data, trunc)
+	if errors.Is(err, textx.ErrEmptyOffice) {
+		err = errors.New("this attachment is an empty file (0 bytes): there is nothing to read")
+	}
 	if err != nil {
 		return nil, MailAttachmentOut{}, err
 	}

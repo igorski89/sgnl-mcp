@@ -4,6 +4,7 @@ import (
 	"archive/zip"
 	"bytes"
 	"encoding/xml"
+	"errors"
 	"fmt"
 	"io"
 	"math"
@@ -81,7 +82,14 @@ type ozip struct {
 	total int64
 }
 
+// ErrEmptyOffice: a 0-byte office document. The file app creates new
+// documents empty; they stay so until someone saves them in its editor.
+var ErrEmptyOffice = errors.New("this file is empty (created in the file app but never saved in the office editor): open it there and save once, or create a new one with file_save")
+
 func openZip(kind string, data []byte) (*ozip, error) {
+	if len(data) == 0 {
+		return nil, ErrEmptyOffice
+	}
 	zr, err := zip.NewReader(bytes.NewReader(data), int64(len(data)))
 	if err != nil {
 		return nil, fmt.Errorf("not a valid %s: %v", kind, err)

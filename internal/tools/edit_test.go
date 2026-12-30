@@ -255,3 +255,31 @@ func TestReadShortPersonalPath(t *testing.T) {
 		t.Fatalf("short path: %v %s", err, resultText(r))
 	}
 }
+
+// Live report: a document created in the file app is 0 bytes until saved in
+// its editor; file_read and file_office_edit said "not a valid zip file".
+func TestEmptyOfficeDocument(t *testing.T) {
+	f := newDrive()
+	f.set("/remote.php/dav/spaces/p/Budget.xlsx", "")
+	f.set("/remote.php/dav/spaces/p/Letter.docx", "")
+	cs := editSession(t, f, func(context.Context, *mcp.ElicitRequest) (*mcp.ElicitResult, error) {
+		t.Error("asked about an empty file")
+		return &mcp.ElicitResult{Action: "decline"}, nil
+	})
+	calls := []mcp.CallToolParams{
+		{Name: "file_read", Arguments: map[string]any{"path": "/remote.php/dav/spaces/p/Budget.xlsx"}},
+		{Name: "file_read", Arguments: map[string]any{"path": "/remote.php/dav/spaces/p/Letter.docx"}},
+		{Name: "file_office_edit", Arguments: map[string]any{"path": "/remote.php/dav/spaces/p/Letter.docx", "append": "Hello"}},
+		{Name: "file_office_edit", Arguments: map[string]any{"path": "/remote.php/dav/spaces/p/Budget.xlsx",
+			"changes": []map[string]any{{"sheet": "Sheet1", "set_cells": map[string]any{"A1": 1}}}}},
+	}
+	for _, c := range calls {
+		r, err := cs.CallTool(context.Background(), &c)
+		if err != nil || !r.IsError || !strings.Contains(resultText(r), "this file is empty (created in the file app but never saved in the office editor)") {
+			t.Errorf("%s %v: %v %s", c.Name, c.Arguments, err, resultText(r))
+		}
+	}
+	if f.puts != 0 {
+		t.Errorf("%d puts", f.puts)
+	}
+}

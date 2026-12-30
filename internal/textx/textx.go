@@ -244,6 +244,9 @@ var (
 )
 
 func docx(data []byte) (string, error) {
+	if len(data) == 0 {
+		return "", ErrEmptyOffice
+	}
 	zr, err := zip.NewReader(bytes.NewReader(data), int64(len(data)))
 	if err != nil {
 		return "", fmt.Errorf("not a valid .docx: %v", err)

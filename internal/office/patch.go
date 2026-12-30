@@ -10,6 +10,8 @@ import (
 	"path"
 	"strings"
 	"time"
+
+	"github.com/igorski89/sgnl-mcp/internal/textx"
 )
 
 // Editing existing Office files: only the parts that must change are
@@ -31,6 +33,9 @@ type pkg struct {
 }
 
 func openPkg(data []byte, kind string) (*pkg, error) {
+	if len(data) == 0 {
+		return nil, textx.ErrEmptyOffice
+	}
 	if len(data) > MaxEditFile {
 		return nil, fmt.Errorf("the file is larger than %d MB: too large to edit here", MaxEditFile>>20)
 	}
