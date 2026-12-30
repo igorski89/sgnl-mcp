@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"github.com/igorski89/sgnl-mcp/internal/confirm"
 	"slices"
 	"strings"
 
@@ -68,32 +69,29 @@ func (t *Tools) mailTrash(ctx context.Context, req *mcp.CallToolRequest, in Mail
 		}
 		return fmt.Sprintf("%q from %s", oneLine(e.Subject, n), oneLine(from, 60))
 	}
-	var first []string
-	for _, e := range move[:min(2, len(move))] {
-		first = append(first, line(e, 50))
-	}
-	q := fmt.Sprintf("Move %d mail(s) to Trash: %s", len(move), strings.Join(first, "; "))
+	question := fmt.Sprintf("Move %d mail%s to Trash?", len(move), map[bool]string{true: "", false: "s"}[len(move) == 1])
 	if a := accountOf(ctx); a != "" {
-		q = fmt.Sprintf("Move %d mail(s) in the SHARED mailbox %s to Trash: %s", len(move), oneLine(a, 60), strings.Join(first, "; "))
+		question = fmt.Sprintf("Move %d mail%s in the SHARED mailbox %s to Trash?", len(move), map[bool]string{true: "", false: "s"}[len(move) == 1], oneLine(a, 60))
 	}
-	if len(move) > 2 {
-		q += fmt.Sprintf("; and %d more", len(move)-2)
-	}
-	var b strings.Builder
-	b.WriteString(q + "?\n\n")
+	facts := make([]string, 0, len(move)+1)
 	for _, e := range move {
-		b.WriteString("- " + oneLine(e.ReceivedAt, 20) + "  " + line(e, 120) + "\n")
+		f := line(e, 120)
+		if d := oneLine(e.ReceivedAt, 20); d != "" {
+			f += ", " + d
+		}
+		facts = append(facts, f)
 	}
 	if t.TrashDays > 0 {
-		fmt.Fprintf(&b, "\nYou can restore them from Trash in your mail app for %d days; then the mail server deletes them.\n", t.TrashDays)
+		facts = append(facts, fmt.Sprintf("You can restore them from Trash in your mail app for %d days; then the mail server deletes them", t.TrashDays))
 	} else {
-		b.WriteString("\nYou can restore them from Trash in your mail app.\n")
+		facts = append(facts, "You can restore them from Trash in your mail app")
 	}
+	q := confirm.Q(question, facts...)
 	bind := make([]string, len(move))
 	for i, e := range move {
 		bind[i] = e.ID
 	}
-	res, ok, err := t.confirm(ctx, req, b.String(), strings.Join(bind, ","))
+	res, ok, err := t.confirm(ctx, req, q, strings.Join(bind, ","))
 	if err != nil || res != nil {
 		return res, MailChangeOut{}, err
 	}

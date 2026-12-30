@@ -3,6 +3,7 @@ package tools
 import (
 	"context"
 	"fmt"
+	"github.com/igorski89/sgnl-mcp/internal/confirm"
 	"strings"
 
 	"github.com/igorski89/sgnl-mcp/internal/admin"
@@ -28,9 +29,11 @@ func (t *Tools) logoutEverywhere(ctx context.Context, req *mcp.CallToolRequest, 
 	}
 	still := ""
 	if w := t.Self.StillWorking(true); w != "" {
-		still = "Still working afterwards: " + w + ". "
+		still = "Still working afterwards: " + w
 	}
-	q := fmt.Sprintf("Log %s out EVERYWHERE now? Every SGNL login session and token of yours ends: browsers, phone and desktop apps that log in with SGNL, and this AI app too (you'll log in again here).\n\n%sDo this after losing a device, or if you think someone else is logged in as you.", me, still)
+	q := confirm.Q(fmt.Sprintf("Log %s out EVERYWHERE now?", me),
+		"Every SGNL login session and token of yours ends: browsers, phone and desktop apps that log in with SGNL, and this AI app too (you'll log in again here)",
+		still, "Do this after losing a device, or if you think someone else is logged in as you")
 	res, ok, err := t.confirm(ctx, req, q, me)
 	if err != nil || res != nil {
 		return res, LogoutOut{}, err

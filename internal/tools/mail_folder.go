@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"github.com/igorski89/sgnl-mcp/internal/confirm"
 	"strings"
 
 	"github.com/igorski89/sgnl-mcp/internal/jmap"
@@ -92,7 +93,7 @@ func (t *Tools) mailFolderCreate(ctx context.Context, req *mcp.CallToolRequest, 
 	}
 	note := "Created in the person's mailbox (only they see it)."
 	if sh := sharedName(s, acct); sh != "" {
-		res, ok, err := t.confirm(ctx, req, fmt.Sprintf("Create the folder %q %s in the SHARED mailbox %s? Everyone in it sees it.", name, where, oneLine(sh, 80)), acct+"|"+parent)
+		res, ok, err := t.confirm(ctx, req, confirm.Q(fmt.Sprintf("Create the folder %q %s in the SHARED mailbox %s?", oneLine(name, 80), where, oneLine(sh, 80)), "Everyone in it sees it"), acct+"|"+parent)
 		if err != nil || res != nil {
 			return res, MailFolderOut{}, err
 		}
@@ -150,8 +151,8 @@ func (t *Tools) mailFolderRename(ctx context.Context, req *mcp.CallToolRequest, 
 	}
 	note := "Renamed in the person's mailbox."
 	if sh := sharedName(s, acct); sh != "" {
-		res, ok, err := t.confirm(ctx, req, fmt.Sprintf("Rename the folder %q to %q in the SHARED mailbox %s? Everyone in it sees the change.",
-			oneLine(mb.Name, 60), name, oneLine(sh, 80)), acct+"|"+mb.ID+"|"+mb.Name)
+		res, ok, err := t.confirm(ctx, req, confirm.Q(fmt.Sprintf("Rename the folder %q to %q in the SHARED mailbox %s?",
+			oneLine(mb.Name, 60), oneLine(name, 80), oneLine(sh, 80)), "Everyone in it sees the change"), acct+"|"+mb.ID+"|"+mb.Name)
 		if err != nil || res != nil {
 			return res, MailFolderOut{}, err
 		}

@@ -6,6 +6,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
+	"github.com/igorski89/sgnl-mcp/internal/confirm"
 	"maps"
 	"math"
 	"reflect"
@@ -285,7 +286,7 @@ type MailChangeOut struct {
 }
 
 func (t *Tools) askMail(ctx context.Context, req *mcp.CallToolRequest, q, bind string) (*mcp.CallToolResult, error) {
-	res, ok, err := t.Ask.Ask(ctx, req, q, bind)
+	res, ok, err := t.Ask.Ask(ctx, req, confirm.Lines(q), bind)
 	if err != nil || res != nil {
 		return res, err
 	}

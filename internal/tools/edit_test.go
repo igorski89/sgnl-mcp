@@ -138,13 +138,13 @@ func TestEditOnlyWithThePersonsYes(t *testing.T) {
 	if r := edit(t, cs, notes, [2]string{"Monday", "Tuesday"}); !r.IsError || f.puts != 0 {
 		t.Fatalf("declined, yet %q, %d puts", resultText(r), f.puts)
 	}
-	first, rest, _ := strings.Cut(asked, "\n")
+	first, rest, _ := cutQ(asked)
 	for _, want := range []string{`file "notes.md"`, "replace «Monday» with «Tuesday»"} {
 		if !strings.Contains(first, want) {
 			t.Errorf("first line lacks %q: %q", want, first)
 		}
 	}
-	if !strings.Contains(rest, "personal space") || !strings.Contains(rest, "1. replace «Monday»") {
+	if !strings.Contains(rest, "Personal space") || !strings.Contains(rest, "1. replace «Monday»") {
 		t.Errorf("details not shown: %q", rest)
 	}
 
@@ -205,8 +205,8 @@ func TestEditShowsReadableNames(t *testing.T) {
 	if r.IsError {
 		t.Fatal(resultText(r))
 	}
-	first, _, _ := strings.Cut(asked, "\n")
-	if !strings.Contains(first, `"Q4/Müller notes.md"`) || !strings.Contains(first, "(50 lines") || !strings.Contains(first, "and 1 more") {
+	first, _, _ := cutQ(asked)
+	if !strings.Contains(first, `"Q4/Müller notes.md"`) || !strings.Contains(first, "(50 lines") || !strings.Contains(first, "· 2. replace «draft» with «final»") {
 		t.Errorf("first line: %q", first)
 	}
 }

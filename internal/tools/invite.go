@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"github.com/igorski89/sgnl-mcp/internal/confirm"
 	"log/slog"
 	"net/mail"
 	"slices"
@@ -66,13 +67,14 @@ func (t *Tools) eventInvite(ctx context.Context, req *mcp.CallToolRequest, in Ev
 	}
 	e["participants"] = ps
 
-	// The question: everything on the first line (clients fold the rest).
+	// The question: plain words first, then each fact once.
 	outside := 0
-	tags := make([]string, len(who))
+	shown := make([]string, len(who))
 	for i, a := range who {
+		shown[i] = oneLine(a, 200)
 		if !t.internal(ctx, a) {
 			outside++
-			tags[i] = "  (OUTSIDE the company)"
+			shown[i] += " " + confirm.Outside
 		}
 	}
 	when := in.Start
@@ -81,41 +83,18 @@ func (t *Tools) eventInvite(ctx context.Context, req *mcp.CallToolRequest, in Ev
 	} else if d, err := time.Parse("2006-01-02", in.Start); err == nil {
 		when = d.Format("Mon 2 Jan 2006") + ", all day"
 	}
-	shown := make([]string, 0, 3)
-	for _, a := range who[:min(3, len(who))] {
-		shown = append(shown, oneLine(a, 80))
-	}
-	first := fmt.Sprintf("Invite %s to %q on %s", strings.Join(shown, ", "), oneLine(in.Title, 60), when)
-	if len(who) > 3 {
-		first += fmt.Sprintf(" and %d more", len(who)-3)
-	}
-	if outside > 0 {
-		first += fmt.Sprintf(" (%d OUTSIDE the company)", outside)
-	}
-	var b strings.Builder
-	b.WriteString(first + "? They get an invitation by email.\n\n")
-	b.WriteString("Event: " + oneLine(in.Title, 200) + "\nWhen: " + when + " (" + fmt.Sprint(e["timeZone"]) + "), " + fmt.Sprint(e["duration"]) + "\n")
+	where, desc := "", ""
 	if in.Location != "" {
-		b.WriteString("Where: " + oneLine(in.Location, 200) + "\n")
-	}
-	for i, a := range who {
-		b.WriteString("Attendee: " + oneLine(a, 200) + tags[i] + "\n")
+		where = "Where: " + oneLine(in.Location, 200)
 	}
 	if in.Description != "" {
-		b.WriteString("Description begins: " + oneLine(in.Description, 300) + "\n")
+		desc = fmt.Sprintf("Description begins: %q", oneLine(in.Description, 300))
 	}
-	var warn []string
-	if outside > 0 {
-		warn = append(warn, fmt.Sprintf("%d attendee(s) outside the company", outside))
-	}
-	if t.outside.recent(me.Username) {
-		warn = append(warn, "your assistant read email from outside the company in the last 30 minutes; make sure this is what you asked for")
-	}
-	if len(warn) > 0 {
-		b.WriteString("\nWARNING: " + strings.Join(warn, "; ") + ".\n")
-	}
+	q := confirm.Q(fmt.Sprintf("Invite %d %s to %q?", len(who), map[bool]string{true: "person", false: "people"}[len(who) == 1], oneLine(in.Title, 80)),
+		"On "+when+" ("+fmt.Sprint(e["timeZone"])+"), "+fmt.Sprint(e["duration"]), where, "They get an invitation by email: "+strings.Join(shown, ", "),
+		desc, t.readOutside(me.Username))
 	bind, _ := json.Marshal(e)
-	res, ok, err := t.confirm(ctx, req, b.String(), string(bind))
+	res, ok, err := t.confirm(ctx, req, q, string(bind))
 	if err != nil || res != nil {
 		return res, EventInviteOut{}, err
 	}

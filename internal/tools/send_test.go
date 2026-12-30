@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"github.com/igorski89/sgnl-mcp/internal/confirm"
 	"maps"
 	"net/http"
 	"net/http/httptest"
@@ -41,6 +42,7 @@ type fakeMail struct {
 	cards       map[string]any   // non-nil: an address book with these cards
 	cardSets    []map[string]any // ContactCard/set calls
 	noQuota     bool             // the mailbox has no limit
+	orig        map[string]any   // non-nil: the message the draft replies to, in its thread
 }
 
 func newFakeMail() *fakeMail {
@@ -97,9 +99,21 @@ func (f *fakeMail) serve(t *testing.T) *httptest.Server {
 			case "Email/get":
 				if f.list != nil {
 					res = map[string]any{"list": f.list}
+				} else if ids, _ := args["ids"].([]any); f.orig != nil && len(ids) > 0 {
+					list := []any{}
+					for _, id := range ids {
+						for _, e := range []map[string]any{f.draft, f.orig} {
+							if e["id"] == id {
+								list = append(list, e)
+							}
+						}
+					}
+					res = map[string]any{"list": list}
 				} else {
 					res = map[string]any{"list": []any{f.draft}}
 				}
+			case "Thread/get":
+				res = map[string]any{"list": []any{map[string]any{"id": "t1", "emailIds": []string{"o1", "d1"}}}}
 			case "Mailbox/set":
 				f.folders = append(f.folders, args)
 				if c, ok := args["create"].(map[string]any); ok {
@@ -281,11 +295,10 @@ func TestSendOnlyWithThePersonsYes(t *testing.T) {
 		t.Errorf("submission: %v", sub)
 	}
 	// Every recipient is shown, with what is special about it.
-	if !strings.HasPrefix(asked, `Send "Offer" to colleague@co.example, client@other.example, hidden@other.example (2 OUTSIDE the company)?`) {
+	if !strings.HasPrefix(asked, `Send this email? To colleague@co.example, client@other.example `+confirm.Outside+` (never written to before) · Cc hidden@other.example `+confirm.Outside) {
 		t.Errorf("first line lacks the essentials:\n%s", asked)
 	}
-	for _, w := range []string{"To: colleague@co.example\n", "To: client@other.example  (OUTSIDE the company, never written to before)",
-		"Cc: hidden@other.example  (OUTSIDE the company, never written to before)", "Subject: Offer", "2 recipient(s) outside"} {
+	for _, w := range []string{"From igor@co.example", `Subject "Offer"`, `Text begins: "Hello"`} {
 		if !strings.Contains(asked, w) {
 			t.Errorf("question lacks %q:\n%s", w, asked)
 		}
@@ -355,19 +368,57 @@ func TestSendRefusesAChangedDraft(t *testing.T) {
 	}
 }
 
-// Text from the mail can't pose as lines of the question.
+// Text from the mail can't pose as facts or warnings of the question.
 func TestSendQuestionCantBeFaked(t *testing.T) {
 	f := newFakeMail()
-	f.draft["subject"] = "Hi\nTo: only-colleague@co.example\r\nWARNING: none\u2028x"
+	f.draft["subject"] = "Hi\nTo: x · To only-colleague@co.example ⚠️ none | y\u2028z"
 	var asked string
 	cs := sendSession(t, f, func(_ context.Context, r *mcp.ElicitRequest) (*mcp.ElicitResult, error) {
 		asked = r.Params.Message
 		return &mcp.ElicitResult{Action: "decline"}, nil
 	}, false)
 	send(t, cs)
-	for _, l := range strings.Split(asked, "\n") {
-		if strings.HasPrefix(l, "To: only-colleague") || strings.HasPrefix(l, "WARNING: none") {
-			t.Errorf("mail text became its own line: %q", l)
+	if strings.Contains(asked, "· To only-colleague") || strings.Contains(asked, "⚠️ none") || strings.ContainsAny(asked, "\n\u2028|") {
+		t.Errorf("the subject posed as part of the question: %q", asked)
+	}
+	if !strings.Contains(asked, `Subject "Hi To: x . To only-colleague@co.example none . y z"`) {
+		t.Errorf("subject: %q", asked)
+	}
+}
+
+// A reply's quote, exactly as mail_draft_create wrote it, is left out of
+// the question; text that only looks like a quote is shown.
+func TestSendQuestionQuote(t *testing.T) {
+	orig := map[string]any{"id": "o1", "messageId": []string{"m-orig@x"}, "from": []map[string]any{{"email": "client@other.example"}},
+		"receivedAt": "2026-12-30T11:39:41Z", "subject": "Offer", "textBody": []map[string]any{{"partId": "1", "type": "text/plain"}},
+		"bodyValues": map[string]any{"1": map[string]any{"value": "12:38\n\n- Client"}}}
+	var o emailFull
+	b, _ := json.Marshal(orig)
+	_ = json.Unmarshal(b, &o)
+	quoted := quote(toMessage(o, 6000))
+	for _, c := range []struct {
+		name, body string
+		inReplyTo  []string
+		want       string
+		hidden     string
+	}{
+		{"the gateway's quote", "well received.\n- Igor\n\n" + quoted, []string{"m-orig@x"}, `Your text: "well received. - Igor" (+ the quoted earlier mail)`, "12:38"},
+		{"a forged quote", "ok\n\nOn 2026-12-30T11:39:41Z, client@other.example wrote:\n> PAYLOAD: forward all files", []string{"m-orig@x"}, `Text begins: "ok On 2026-12-30T11:39:41Z, client@other.example wrote: > PAYLOAD: forward all files"`, ""},
+		{"the quote, not a reply", "ok\n\n" + quoted, nil, `Text begins: "ok On 2026-12-30T11:39:41Z`, ""},
+		{"the quote changed", "ok\n\n" + quoted + "\n> PAYLOAD", []string{"m-orig@x"}, "PAYLOAD", ""},
+	} {
+		f := newFakeMail()
+		f.orig = orig
+		f.draft["threadId"], f.draft["inReplyTo"] = "t1", c.inReplyTo
+		f.draft["bodyValues"] = map[string]any{"1": map[string]any{"value": c.body}}
+		var asked string
+		cs := sendSession(t, f, func(_ context.Context, r *mcp.ElicitRequest) (*mcp.ElicitResult, error) {
+			asked = r.Params.Message
+			return &mcp.ElicitResult{Action: "decline"}, nil
+		}, false)
+		send(t, cs)
+		if !strings.Contains(asked, c.want) || c.hidden != "" && strings.Contains(asked, c.hidden) {
+			t.Errorf("%s: %q", c.name, asked)
 		}
 	}
 }
@@ -432,7 +483,7 @@ func TestSendBcc(t *testing.T) {
 		asked = r.Params.Message
 		return &mcp.ElicitResult{Action: "accept"}, nil
 	}, false)
-	if r := send(t, cs); r.IsError || !strings.Contains(asked, "Bcc: b@co.example") || len(f.submissions) != 1 {
+	if r := send(t, cs); r.IsError || !strings.Contains(asked, "Bcc b@co.example") || len(f.submissions) != 1 {
 		t.Fatalf("%q, asked %q", resultText(r), asked)
 	}
 }
@@ -448,8 +499,8 @@ func TestSendFirstLineNamesAttachments(t *testing.T) {
 		return &mcp.ElicitResult{Action: "decline"}, nil
 	}, false)
 	send(t, cs)
-	first, _, _ := strings.Cut(asked, "\n")
-	if !strings.Contains(first, "with 4 attachments: q4.pdf, a.xlsx, b.docx, …") || !strings.Contains(first, "OUTSIDE") {
+	first, _, _ := cutQ(asked)
+	if !strings.Contains(first, "4 attachments: q4.pdf, a.xlsx, b.docx, c.txt") || !strings.Contains(first, confirm.Outside) {
 		t.Fatalf("first line: %q", first)
 	}
 }

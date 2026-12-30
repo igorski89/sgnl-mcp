@@ -39,7 +39,7 @@ func TestSharedCalendars(t *testing.T) {
 	}
 	// Adding to anna's calendar: asked first, into her calendar the person may add to.
 	txt, isErr = callTool(t, cs, "event_create", map[string]any{"account": "anna@co.example", "title": "Lunch", "start": "2026-12-04T12:00"})
-	if isErr || len(asked) != 1 || !strings.HasPrefix(asked[0], `Add "Lunch" on 2026-12-04 12:00 to anna@co.example's calendar "Anna"? Everyone who can see that calendar will see it.`) {
+	if isErr || len(asked) != 1 || !strings.HasPrefix(asked[0], `Add "Lunch" to anna@co.example's calendar "Anna"? On 2026-12-04 12:00 · Everyone who can see that calendar will see it`) {
 		t.Fatalf("create shared: %s / %v", txt, asked)
 	}
 	b, _ := json.Marshal(f.sets[len(f.sets)-1])
@@ -182,7 +182,7 @@ func TestSharedCalendarChanges(t *testing.T) {
 	if txt, isErr := callTool(t, cs, "event_update", map[string]any{"account": "anna@co.example", "id": "p2", "title": "Offsite"}); isErr {
 		t.Fatalf("private shared: %s", txt)
 	}
-	if len(asked) != 1 || !strings.HasPrefix(asked[0], `Change "Offsite prep" in anna@co.example's calendar "Anna team": title → "Offsite"? Everyone who can see that calendar will see it.`) {
+	if len(asked) != 1 || !strings.HasPrefix(asked[0], `Change "Offsite prep" in anna@co.example's calendar "Anna team"? Changes: title → "Offsite" · No one is mailed · Everyone who can see that calendar will see it`) {
 		t.Errorf("question: %v", asked)
 	}
 	b, _ := json.Marshal(f.sets[len(f.sets)-1])
@@ -193,8 +193,8 @@ func TestSharedCalendarChanges(t *testing.T) {
 	if txt, isErr := callTool(t, cs, "event_cancel", map[string]any{"account": "anna@co.example", "id": "t1"}); isErr {
 		t.Fatalf("cancel: %s", txt)
 	}
-	if q := asked[len(asked)-1]; !strings.HasPrefix(q, `In anna@co.example's calendar "Anna team", as anna@co.example: cancel the meeting "Team sync"`) ||
-		!strings.Contains(q, "Attendee: bob@co.example") || !strings.Contains(q, "goes out in anna@co.example's name") {
+	if q := asked[len(asked)-1]; !strings.HasPrefix(q, `Cancel the meeting "Team sync" on Thu 4 Mar 2027, 10:00 in anna@co.example's calendar "Anna team"?`) ||
+		!strings.Contains(q, "Attendees who get a cancellation by email: bob@co.example") || !strings.Contains(q, "goes out in anna@co.example's name") {
 		t.Errorf("cancel question: %q", q)
 	}
 	b, _ = json.Marshal(f.sets[len(f.sets)-1])

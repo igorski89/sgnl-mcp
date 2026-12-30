@@ -44,7 +44,7 @@ func TestSharedMailboxes(t *testing.T) {
 	}
 	// Sending from it says AS whom on the first line.
 	call("mail_send", map[string]any{"id": "d1", "account": "team@co.example"})
-	if first, _, _ := strings.Cut(asked, "\n"); !strings.HasPrefix(first, "Send AS team@co.example") {
+	if first, _, _ := cutQ(asked); !strings.HasPrefix(first, "Send this email AS team@co.example?") {
 		t.Errorf("first line: %q", first)
 	}
 	// An unknown name is refused, naming the person's shared mailboxes.

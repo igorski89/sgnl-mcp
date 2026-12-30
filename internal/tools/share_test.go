@@ -95,7 +95,7 @@ func TestShareOnlyWithThePersonsYes(t *testing.T) {
 	if r := share(t, cs, "/remote.php/dav/spaces/p/Q4", "hugo", "edit"); !r.IsError || len(f.invites) != 0 {
 		t.Fatalf("declined, yet %q, %d invites", resultText(r), len(f.invites))
 	}
-	first, _, _ := strings.Cut(asked, "\n")
+	first, _, _ := cutQ(asked)
 	for _, want := range []string{"FOLDER", `"Q4"`, "Hugo Example <hugo@co.example>", "VIEW AND CHANGE"} {
 		if !strings.Contains(first, want) {
 			t.Errorf("first line lacks %q: %q", want, first)

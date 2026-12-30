@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"github.com/igorski89/sgnl-mcp/internal/confirm"
 	"net/url"
 	"slices"
 	"strings"
@@ -17,7 +18,7 @@ import (
 // the question showed (the answer counts only while it is unchanged).
 func (t *Tools) askNews(ctx context.Context, req *mcp.CallToolRequest, q string, bind any) (*mcp.CallToolResult, bool, error) {
 	b, _ := json.Marshal(bind)
-	return t.confirm(ctx, req, q, string(b))
+	return t.confirm(ctx, req, confirm.Lines(q), string(b))
 }
 
 // campaignBind, listsBind: what the person approves of a campaign and
@@ -383,7 +384,7 @@ func (t *Tools) who(ctx context.Context, subs []listmonk.Subscriber) (string, in
 	for _, s := range subs {
 		p := oneLine(s.Email, 120)
 		if !t.internal(ctx, s.Email) {
-			p += " (OUTSIDE the company)"
+			p += " " + confirm.Outside
 			outside++
 		}
 		parts = append(parts, p)
@@ -683,7 +684,7 @@ func (t *Tools) newsSubscriberAdd(ctx context.Context, req *mcp.CallToolRequest,
 	}
 	who := oneLine(in.Email, 120)
 	if !t.internal(ctx, in.Email) {
-		who += " (OUTSIDE the company)"
+		who += " " + confirm.Outside
 	}
 	q := fmt.Sprintf("Add %s %s as a newsletter subscriber", oneLine(in.Name, 80), who)
 	if len(ls) > 0 {

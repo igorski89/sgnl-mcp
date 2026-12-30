@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"github.com/igorski89/sgnl-mcp/internal/confirm"
 	"strings"
 	"time"
 
@@ -149,28 +150,28 @@ func (t *Tools) eventImport(ctx context.Context, req *mcp.CallToolRequest, in Ev
 
 	orgShown := oneLine(org, 100)
 	if !t.internal(ctx, org) {
-		orgShown += " (OUTSIDE the company)"
+		orgShown += " " + confirm.Outside
 	}
 	from := ""
 	if f := got.List[0].From; len(f) > 0 {
 		from = f[0].Email
 	}
-	first := fmt.Sprintf("Add the invitation %q on %s from %s to your calendar? Nothing is sent; you answer it separately.", oneLine(ev.Title, 60), whenText(start, ev.ShowWithoutTime), orgShown)
-	var q strings.Builder
-	q.WriteString(first + "\n\n")
+	sender := ""
 	if from != "" && !strings.EqualFold(from, org) {
-		q.WriteString("Note: the mail came from " + oneLine(from, 100) + ", not from the organizer.\n")
+		sender = "The mail came from " + oneLine(from, 100) + ", not from the organizer"
 	}
-	who, outside := t.attendeesOf(ctx, ev, me.Email)
-	fmt.Fprintf(&q, "Other attendees: %d", len(who))
-	if outside > 0 {
-		fmt.Fprintf(&q, " (%d OUTSIDE the company)", outside)
+	who, _ := t.attendeesOf(ctx, ev, me.Email)
+	others := "No other attendees"
+	if len(who) > 0 {
+		others = "Other attendees: " + strings.Join(who, ", ")
 	}
-	q.WriteString("\n")
+	repeats := ""
 	if ev.repeats() {
-		q.WriteString("It repeats.\n")
+		repeats = "It repeats"
 	}
-	res, ok, err := t.confirm(ctx, req, q.String(), in.ID+"|"+part.BlobID)
+	q := confirm.Q(fmt.Sprintf("Add the invitation %q to your calendar?", oneLine(ev.Title, 60)), "On "+whenText(start, ev.ShowWithoutTime), repeats,
+		"From "+orgShown, sender, others, "Nothing is sent: you answer it separately")
+	res, ok, err := t.confirm(ctx, req, q, in.ID+"|"+part.BlobID)
 	if err != nil || res != nil {
 		return res, EventCreateOut{}, err
 	}

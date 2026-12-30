@@ -117,6 +117,12 @@ func (a *Asker) ask(ctx context.Context, req *mcp.CallToolRequest, message, bind
 		_ = audit.Answered(ctx, "", "no-elicitation", -1)
 		return nil, false, ErrNoConfirm
 	}
+	if strings.ContainsAny(message, "\n\r") {
+		if Strict {
+			return nil, false, fmt.Errorf("confirm: the question has a line break (clients drop them): %q", message)
+		}
+		message = flat(message)
+	}
 	c, _ := auth.Person(ctx)
 	who := c.Username
 	bind += "\x00" + field + "\x00" + want

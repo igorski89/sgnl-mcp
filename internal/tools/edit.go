@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"github.com/igorski89/sgnl-mcp/internal/confirm"
 	"log/slog"
 	"path"
 	"strings"
@@ -123,27 +124,21 @@ func (t *Tools) fileEdit(ctx context.Context, req *mcp.CallToolRequest, in FileE
 	if err != nil {
 		return nil, FileEditOut{}, err
 	}
-	first := fmt.Sprintf("Change your file %q: %s", shown, describe(in.Edits[0], 60))
+	question, others := fmt.Sprintf("Change your file %q?", shown), ""
 	if shared {
-		first = fmt.Sprintf("Change your SHARED file %q (others see the change): %s", shown, describe(in.Edits[0], 60))
+		question, others = fmt.Sprintf("Change your SHARED file %q?", shown), "Others see the change"
 	}
-	if n := len(in.Edits); n > 1 {
-		first += fmt.Sprintf(", and %d more change(s)", n-1)
-	}
-	var b strings.Builder
-	fmt.Fprintf(&b, "%s?\n\nFile: %s (personal space), %s → %s\n", first, shown, size(len(data)), size(len(text)))
+	facts := []string{others, fmt.Sprintf("Personal space, %s → %s", size(len(data)), size(len(text)))}
 	for i, e := range in.Edits {
 		if i == 10 {
-			fmt.Fprintf(&b, "… and %d more change(s)\n", len(in.Edits)-10)
+			facts = append(facts, fmt.Sprintf("… and %d more change(s)", len(in.Edits)-10))
 			break
 		}
-		fmt.Fprintf(&b, "%d. %s\n", i+1, describe(e, 300))
+		facts = append(facts, fmt.Sprintf("%d. %s", i+1, describe(e, 300)))
 	}
-	if t.outside.recent(me.Username) {
-		b.WriteString("\nWARNING: your assistant read email from outside the company in the last 30 minutes; make sure this is what you asked for.\n")
-	}
+	q := confirm.Q(question, append(facts, t.readOutside(me.Username))...)
 	sum := sha256.Sum256([]byte(text))
-	res, ok, err := t.confirm(ctx, req, b.String(), p+"|"+etag+"|"+hex.EncodeToString(sum[:]))
+	res, ok, err := t.confirm(ctx, req, q, p+"|"+etag+"|"+hex.EncodeToString(sum[:]))
 	if err != nil || res != nil {
 		return res, FileEditOut{}, err
 	}

@@ -120,7 +120,7 @@ func TestSyncDryRunThenApply(t *testing.T) {
 	}
 
 	txt, isErr = call(t, cs, "admin_sync", map[string]any{"apply": true})
-	if isErr || len(*asked) != 1 || !strings.Contains((*asked)[0].Message, "DISABLING 1 not in sgnl_users") || !strings.Contains((*asked)[0].Message, "- create ivy") {
+	if isErr || len(*asked) != 1 || !strings.Contains((*asked)[0].Message, "DISABLING 1 not in sgnl_users") || !strings.Contains((*asked)[0].Message, "create ivy (ivy@co.example, Super Admin)") {
 		t.Fatalf("apply: %s, asked %v", txt, *asked)
 	}
 	if got := strings.Join(f.changes(), ","); got != "POST /api/users,POST /api/users,PUT /api/users/2" {

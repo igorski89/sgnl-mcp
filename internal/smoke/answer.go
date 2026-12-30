@@ -7,6 +7,7 @@ package smoke
 
 import (
 	"fmt"
+	"github.com/igorski89/sgnl-mcp/internal/confirm"
 	"regexp"
 	"strings"
 )
@@ -36,8 +37,8 @@ type Expect struct {
 	// Allow: addresses besides the two accounts and the shared mailbox
 	// that may appear in an accepted question (a test contact's).
 	Allow []string
-	// From: the sender address an accepted question must name, if it has
-	// a "From:" line (default: the acting account's).
+	// From: the sender address an accepted mail question must name in its
+	// "From …" fact (default: the acting account's).
 	From string
 	// Unnamed: an accepted question needn't name a [smoke] item or the run
 	// (for a dialog that shows no names).
@@ -75,7 +76,7 @@ func Decide(msg string, e Expect, p People, actor string) (accept bool, problem 
 	if !e.Unnamed && !strings.Contains(msg, "[smoke]") && (p.Run == "" || !strings.Contains(msg, p.Run)) {
 		return false, "the question names no [smoke] item"
 	}
-	if strings.Contains(msg, "OUTSIDE") && !e.Outward {
+	if (strings.Contains(msg, "OUTSIDE") || strings.Contains(msg, confirm.Outside)) && !e.Outward {
 		return false, "the question says something goes OUTSIDE the company"
 	}
 	ok := map[string]bool{}
@@ -93,9 +94,15 @@ func Decide(msg string, e Expect, p People, actor string) (accept bool, problem 
 	if from == "" {
 		from = actor
 	}
-	for _, l := range strings.Split(msg, "\n") {
-		if v, found := strings.CutPrefix(l, "From: "); found && !strings.EqualFold(strings.TrimSpace(v), from) {
-			return false, fmt.Sprintf("the question sends FROM %s, not %s", strings.TrimSpace(v), from)
+	// A mail's sender: its "From …" fact (one line, facts separated by
+	// confirm.Sep).
+	if strings.HasPrefix(msg, "Send this email") {
+		for _, l := range strings.Split(msg, confirm.Sep) {
+			if v, found := strings.CutPrefix(l, "From "); found {
+				if a, _, _ := strings.Cut(strings.TrimSpace(v), " "); !strings.EqualFold(a, from) {
+					return false, fmt.Sprintf("the question sends FROM %s, not %s", a, from)
+				}
+			}
 		}
 	}
 	return true, ""

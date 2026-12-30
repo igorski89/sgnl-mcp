@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"github.com/igorski89/sgnl-mcp/internal/confirm"
 	"strings"
 	"time"
 
@@ -163,13 +164,12 @@ func (t *Tools) outOfOfficeSet(ctx context.Context, req *mcp.CallToolRequest, in
 	} else {
 		period += " with NO end date (until you switch it off)"
 	}
-	first := fmt.Sprintf("Switch on your automatic reply %s? Everyone who mails you gets it, people OUTSIDE the company too.", period)
-	var b strings.Builder
-	b.WriteString(first + "\n\n")
+	subj := ""
 	if subject != "" {
-		b.WriteString("Subject: " + subject + "\n")
+		subj = fmt.Sprintf("Subject %q", oneLine(subject, 200))
 	}
-	b.WriteString("Text:\n" + text + "\n")
+	q := confirm.Q("Switch on your automatic reply?", strings.ToUpper(period[:1])+period[1:],
+		confirm.Warn("everyone who mails you gets it, people outside the company too"), subj, fmt.Sprintf("Text: %q", oneLine(text, 4000)))
 	patch := map[string]any{"isEnabled": true, "fromDate": from.UTC().Format(time.RFC3339), "toDate": nil, "textBody": text, "htmlBody": nil}
 	if to != nil {
 		patch["toDate"] = to.UTC().Format(time.RFC3339)
@@ -179,7 +179,7 @@ func (t *Tools) outOfOfficeSet(ctx context.Context, req *mcp.CallToolRequest, in
 	} else {
 		patch["subject"] = nil
 	}
-	res, ok, err := t.confirm(ctx, req, b.String(), fmt.Sprint(patch))
+	res, ok, err := t.confirm(ctx, req, q, fmt.Sprint(patch))
 	if err != nil || res != nil {
 		return res, OutOfOfficeOut{}, err
 	}

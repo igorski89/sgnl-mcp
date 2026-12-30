@@ -114,7 +114,7 @@ func TestFileOfficeEdit(t *testing.T) {
 	if isErr {
 		t.Fatalf("xlsx: %s", txt)
 	}
-	if len(asked) != 1 || !strings.HasPrefix(asked[0], `Change "b.xlsx": Sheet "Q1": add 1 row(s) after the last one (rows 3–3)`) || !strings.Contains(asked[0], `Sheet "Q1", B2: 1200 → 1300`) {
+	if len(asked) != 1 || !strings.HasPrefix(asked[0], `Change "b.xlsx"? 2.3 KB → 2.4 KB · 1. Sheet "Q1": add 1 row(s) after the last one (rows 3–3)`) || !strings.Contains(asked[0], `Sheet "Q1", B2: 1200 → 1300`) {
 		t.Errorf("question: %q", asked)
 	}
 	if got, _ := textx.Extract("b.xlsx", "", []byte(f.files["/remote.php/dav/spaces/p/b.xlsx"]), false); got != "## Sheet: Q1\nItem\tCost\nRent\t1300\nPower\t80\t2026-02-01" {
@@ -165,7 +165,7 @@ func TestOfficeEditRecalcNoteNotAChange(t *testing.T) {
 		t.Fatal(txt)
 	}
 	q := asked[0]
-	if !strings.HasPrefix(q, `Change "f.xlsx": Sheet "S", A1: 1 → 5?`) || strings.Contains(q, "more change") || !strings.Contains(q, office.RecalcNote) {
+	if !strings.HasPrefix(q, `Change "f.xlsx"? 2.2 KB → 2.2 KB · 1. Sheet "S", A1: 1 → 5 · `) || strings.Contains(q, "more change") || !strings.Contains(q, office.RecalcNote) {
 		t.Errorf("question: %q", q)
 	}
 }

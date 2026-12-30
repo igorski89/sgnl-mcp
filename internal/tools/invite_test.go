@@ -3,6 +3,7 @@ package tools
 import (
 	"context"
 	"encoding/json"
+	"github.com/igorski89/sgnl-mcp/internal/confirm"
 	"maps"
 	"net/http"
 	"net/http/httptest"
@@ -219,8 +220,8 @@ func TestInviteOnlyWithThePersonsYes(t *testing.T) {
 	if r := invite(t, cs, "hugo@co.example", "Partner <p@other.example>"); !r.IsError || len(f.sets) != 0 {
 		t.Fatalf("declined, yet: %q, %d sets", resultText(r), len(f.sets))
 	}
-	first, _, _ := strings.Cut(asked, "\n")
-	for _, want := range []string{"hugo@co.example", "p@other.example", `"Q4 review"`, "Thu 4 Dec 2036, 10:00", "1 OUTSIDE"} {
+	first, _, _ := cutQ(asked)
+	for _, want := range []string{"hugo@co.example", "p@other.example", `"Q4 review"`, "Thu 4 Dec 2036, 10:00", "p@other.example " + confirm.Outside} {
 		if !strings.Contains(first, want) {
 			t.Errorf("first line lacks %q: %q", want, first)
 		}

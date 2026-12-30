@@ -114,13 +114,13 @@ If you're a member of a shared mailbox (for example contact@ or admin@), the ass
 >
 > "How full is my mailbox?"
 
-If you have extra addresses (aliases), the assistant can draft from one of them; when you send, the confirmation's first line says **FROM** that address. Labels are tags on mail, as your mail app shows them (letters, digits, '.', '_' and '-'). The mailbox size shows how much you use and your limit, if there is one.
+If you have extra addresses (aliases), the assistant can draft from one of them; when you send, the confirmation asks "Send this email **FROM** that address?". Labels are tags on mail, as your mail app shows them (letters, digits, '.', '_' and '-'). The mailbox size shows how much you use and your limit, if there is one.
 
 **Out of office**
 
 > "Set my out-of-office from 1 to 5 December: I'm away, Anna covers for me."
 
-The confirmation shows the dates and the whole text, because everyone who writes to you gets it, people outside the company too. Without an end date it says so on the first line. Switching it off needs no confirmation.
+The confirmation shows the dates and the whole text, because everyone who writes to you gets it, people outside the company too. Without an end date it says so right after the question. Switching it off needs no confirmation.
 
 **Sending**
 
@@ -129,27 +129,20 @@ The confirmation shows the dates and the whole text, because everyone who writes
 Before anything is sent, your app shows a confirmation like this one:
 
 ```
-Send "Meeting on Thursday" to anna@company.com, partner@other.org (1 OUTSIDE the company)?
-
-From: you@company.com
-To: anna@company.com
-Cc: partner@other.org  (OUTSIDE the company, never written to before)
-Subject: Meeting on Thursday
-Text begins: Hi Anna, Thursday works for me…
-
-WARNING: 1 recipient(s) outside the company.
+Send this email? To anna@company.com · Cc partner@other.org ⚠️ outside the company (never written to before) · From you@company.com · Subject "Meeting on Thursday" · Your text: "Hi Anna, Thursday works for me…" (+ the quoted earlier mail)
 
                                     [Decline]  [Accept]
 ```
 
 **Check the recipients, then press Accept to send.** Decline or Esc sends nothing, and the draft stays in Drafts.
 
-The first line always names the subject, the recipients and any attachments (some apps fold the rest: expand it if you want to see everything). Look for these labels and warnings:
+Every confirmation reads the same way: the question first, then the facts, separated by " · ". Look for these:
 
-- **OUTSIDE the company:** this recipient is not a colleague.
+- **⚠️ outside the company:** next to a recipient who is not a colleague.
 - **never written to before:** you haven't sent mail to this address yet.
-- **WARNING: … recipients:** more than 10 people will get it.
-- **WARNING: your assistant read email from outside the company in the last 30 minutes:** if you didn't ask for this email yourself, decline it (see [Staying safe](#staying-safe)).
+- **Your text … (+ the quoted earlier mail):** when you reply, only your own new text is shown; the mail you're answering is quoted below it unchanged. If the quote was changed, the question shows the text from its beginning instead.
+- **⚠️ … recipients:** more than 10 people will get it.
+- **⚠️ Claude read mail from outside in the last 30 minutes:** if you didn't ask for this email yourself, decline it (see [Staying safe](#staying-safe)).
 
 ### Calendar
 
@@ -171,7 +164,7 @@ The first line always names the subject, the recipients and any attachments (som
 >
 > "Cancel tomorrow's team lunch."
 
-Private entries stay private. When you ask for a meeting with others, the assistant shows a confirmation first, like for sending email: the first line names the people, the title and the time, and marks anyone outside the company. After Accept, the event is in your calendar and the others get an invitation by email. For colleagues it sees only *when* they're busy, never what their meetings are. Moving or cancelling a meeting you organize, and deleting a private entry also show a confirmation first: the first line says what happens and who gets an email. Repeating meetings show up on each of their days. You can answer a whole series (single meetings of a series: in your calendar app), and for a series you organize you can move or cancel one meeting, or change the title, place or text of all of them; the confirmation says whether it's one meeting or ALL of them. Moving every meeting of a series or changing how often it repeats: use your calendar app. Answering an invitation also asks first, and the organizer gets your answer. Invitations from people outside the company don't appear in your calendar by themselves: ask the assistant to add one from the mail (it shows the organizer and asks first; nothing is sent), then answer it.
+Private entries stay private. When you ask for a meeting with others, the assistant shows a confirmation first, like for sending email: it names the title, the time and the people, and marks anyone outside the company. After Accept, the event is in your calendar and the others get an invitation by email. For colleagues it sees only *when* they're busy, never what their meetings are. Moving or cancelling a meeting you organize, and deleting a private entry also show a confirmation first: the question says what happens, then who gets an email. Repeating meetings show up on each of their days. You can answer a whole series (single meetings of a series: in your calendar app), and for a series you organize you can move or cancel one meeting, or change the title, place or text of all of them; the confirmation says whether it's one meeting or ALL of them. Moving every meeting of a series or changing how often it repeats: use your calendar app. Answering an invitation also asks first, and the organizer gets your answer. Invitations from people outside the company don't appear in your calendar by themselves: ask the assistant to add one from the mail (it shows the organizer and asks first; nothing is sent), then answer it.
 
 > "Which calendars have colleagues shared with me?"
 >
@@ -209,7 +202,7 @@ Contact groups live in your address book; their members are your contacts (add s
 >
 > "Share my Q4 folder with Hugo, read-only."
 
-Sharing works for files and folders in your personal space, with one colleague at a time, for viewing (the default) or editing. The confirmation's first line says what (FILE or FOLDER), with whom, and whether they can change it. Public links ("anyone with the link") can't be made through the assistant. To stop sharing, ask ("Stop sharing the Q4 folder with Hugo"): it asks you first.
+Sharing works for files and folders in your personal space, with one colleague at a time, for viewing (the default) or editing. The confirmation says what (FILE or FOLDER), with whom, and whether they can change it. Public links ("anyone with the link") can't be made through the assistant. To stop sharing, ask ("Stop sharing the Q4 folder with Hugo"): it asks you first.
 
 > "Add today's decisions to the end of notes.md."
 >
@@ -225,7 +218,7 @@ The assistant can save **new** text files, and change text files (Markdown, plai
 >
 > "What do I share, and with whom?"
 
-It can create folders, move and rename within a space, move files and folders to the **trash bin** and restore them, and restore an earlier version of a file. Moving to the trash bin and restoring a version always ask you first; nothing is ever deleted for good. Anything that others will see (saving, moving, editing or restoring into a project space or a folder you share) also asks you first, and the first line says so.
+It can create folders, move and rename within a space, move files and folders to the **trash bin** and restore them, and restore an earlier version of a file. Moving to the trash bin and restoring a version always ask you first; nothing is ever deleted for good. Anything that others will see (saving, moving, editing or restoring into a project space or a folder you share) also asks you first, and the question says so.
 
 > "Find the contract that mentions the penalty clause." *(searches inside documents, PDFs, spreadsheets and presentations)*
 >

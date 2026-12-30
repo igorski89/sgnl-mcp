@@ -36,7 +36,7 @@ func TestSeriesAnswerWhole(t *testing.T) {
 	if r := calCall(t, cs, "event_respond", map[string]any{"id": "w", "answer": "accept"}); r.IsError {
 		t.Fatal(resultText(r))
 	}
-	if !strings.HasPrefix((*asked)[0], `Answer ACCEPT to ALL meetings of "Weekly sync" (weekly, 10 times, next Tue 6 Jan 2099, 10:00)?`) {
+	if !strings.HasPrefix((*asked)[0], `Answer ACCEPT to ALL meetings of "Weekly sync"? weekly, 10 times, next Tue 6 Jan 2099, 10:00 · `) {
 		t.Errorf("question: %q", (*asked)[0])
 	}
 	up := f.sets[0]["update"].(map[string]any)["w"].(map[string]any)
@@ -70,7 +70,7 @@ func TestSeriesOrganizerOneMeeting(t *testing.T) {
 	if r := calCall(t, cs, "event_update", map[string]any{"id": "w", "occurrence": "2099-01-20T10:00:00", "start": "2099-01-20T14:00"}); r.IsError {
 		t.Fatal(resultText(r))
 	}
-	if !strings.HasPrefix((*asked)[0], `Change only the meeting "Weekly sync" on Tue 20 Jan 2099, 10:00: time`) {
+	if !strings.HasPrefix((*asked)[0], `Change only the meeting "Weekly sync" on Tue 20 Jan 2099, 10:00? Changes: time`) {
 		t.Errorf("question: %q", (*asked)[0])
 	}
 	b, _ := json.Marshal(f.sets[0])
@@ -93,7 +93,7 @@ func TestSeriesOrganizerOneMeeting(t *testing.T) {
 	if r := calCall(t, cs, "event_update", map[string]any{"id": "w", "title": "Weekly"}); r.IsError {
 		t.Fatal(resultText(r))
 	}
-	if !strings.HasPrefix((*asked)[2], `Change ALL meetings of "Weekly sync" (weekly, 10 times): title`) {
+	if !strings.HasPrefix((*asked)[2], `Change ALL meetings of "Weekly sync"? weekly, 10 times · Changes: title`) {
 		t.Errorf("question: %q", (*asked)[2])
 	}
 	calCall(t, cs, "event_cancel", map[string]any{"id": "w"})

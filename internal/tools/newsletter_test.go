@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"github.com/igorski89/sgnl-mcp/internal/confirm"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -272,7 +273,7 @@ func TestNewsletterTestSend(t *testing.T) {
 	}
 	asked = nil
 	call(t, cs, "newsletter_test_send", map[string]any{"id": 10, "to": []string{"ann@example.org"}})
-	if !strings.Contains(asked[0], "ann@example.org (OUTSIDE the company)") {
+	if !strings.Contains(asked[0], "ann@example.org "+confirm.Outside) {
 		t.Errorf("outside: %s", asked[0])
 	}
 }
@@ -284,7 +285,7 @@ func TestNewsletterSubscriberAddConsent(t *testing.T) {
 	var asked []string
 	cs := newsSession(t, f, answerAs("accept", &asked), nil)
 	call(t, cs, "newsletter_subscriber_add", map[string]any{"email": "b@example.org", "name": "Bea", "lists": []int{1}})
-	if !strings.Contains(asked[0], "MAILS THEM a request to confirm") || !strings.Contains(asked[0], "OUTSIDE") {
+	if !strings.Contains(asked[0], "MAILS THEM a request to confirm") || !strings.Contains(asked[0], "b@example.org "+confirm.Outside) {
 		t.Errorf("opt-in: %s", asked[0])
 	}
 	if f.bodies["POST /api/subscribers"]["preconfirm_subscriptions"] != false {

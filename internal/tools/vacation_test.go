@@ -85,8 +85,8 @@ func TestOutOfOffice(t *testing.T) {
 	if r := call("out_of_office_set", on); !r.IsError || len(f.sets) != 0 {
 		t.Fatalf("declined, yet set: %v", f.sets)
 	}
-	first, rest, _ := strings.Cut(asked[0], "\n")
-	if !strings.Contains(first, "from Tue 1 Dec 2099 to Sat 5 Dec 2099") || !strings.Contains(first, "OUTSIDE") || !strings.Contains(rest, "Anna covers for me.") {
+	first, rest, _ := cutQ(asked[0])
+	if !strings.Contains(first, "From Tue 1 Dec 2099 to Sat 5 Dec 2099") || !strings.Contains(first, "⚠️ everyone who mails you gets it, people outside the company too") || !strings.Contains(rest, "Anna covers for me.") {
 		t.Errorf("question: %q", asked[0])
 	}
 	act = "accept"
@@ -100,7 +100,7 @@ func TestOutOfOffice(t *testing.T) {
 	// No end date is said on the first line.
 	delete(on, "to")
 	call("out_of_office_set", on)
-	if first, _, _ := strings.Cut(asked[len(asked)-1], "\n"); !strings.Contains(first, "NO end date") {
+	if first, _, _ := cutQ(asked[len(asked)-1]); !strings.Contains(first, "NO end date") {
 		t.Errorf("no end date not said: %q", first)
 	}
 	// Off: no question.

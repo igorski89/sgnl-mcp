@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/igorski89/sgnl-mcp/internal/confirm"
 	"net/mail"
 	"net/url"
 	"regexp"
@@ -180,7 +181,7 @@ func (t *Tools) mark(email string) string {
 	if t.company(email) {
 		return "(a COMPANY mailbox)"
 	}
-	return "(outside)"
+	return confirm.Outside
 }
 
 // apps: what a group opens, as the person reads it.
@@ -358,10 +359,10 @@ func (t *Tools) invite(ctx context.Context, req *mcp.CallToolRequest, in InviteI
 		return nil, ChangeOut{}, err
 	}
 	future := in.Username + "@" + t.UserDomain
-	q := fmt.Sprintf("Invite %q as %s, set-up link to %s %s?\n\n", name, future, email, t.mark(email)) +
+	q := fmt.Sprintf("Invite %q as %s, set-up link to %s %s?\n\n", confirm.Clean(name), future, email, t.mark(email)) +
 		fmt.Sprintf("Whoever reads %s can set the password and passkey of this new account (link valid %d h). "+
 			"Until you finish the invite (admin_finish_invite) they reach no app, only their login settings.", email, h)
-	res, ok, err := t.Ask.Ask(ctx, req, q, fmt.Sprint(t.UserDomain, "|", h))
+	res, ok, err := t.Ask.Ask(ctx, req, confirm.Lines(q), fmt.Sprint(t.UserDomain, "|", h))
 	if err != nil || res != nil {
 		return res, ChangeOut{}, err
 	}
@@ -448,7 +449,7 @@ func (t *Tools) finishInvite(ctx context.Context, req *mcp.CallToolRequest, in F
 		first = fmt.Sprintf("Finish the set-up of %s WITH ADMIN RIGHTS: email %s, groups %s?", in.Username, email, strings.Join(add, ", "))
 	}
 	q := first + "\n\nThis opens:\n- " + strings.Join(t.appsOf(add), "\n- ")
-	res, ok, err := t.Ask.Ask(ctx, req, q, u.bind()+"|"+email)
+	res, ok, err := t.Ask.Ask(ctx, req, confirm.Lines(q), u.bind()+"|"+email)
 	if err != nil || res != nil {
 		return res, ChangeOut{}, err
 	}
@@ -526,7 +527,7 @@ func (t *Tools) groupChange(ctx context.Context, req *mcp.CallToolRequest, in Gr
 	}
 	apps = map[bool]string{true: "This opens:", false: "They lose:"}[add]
 	q := first + "\n\n" + apps + "\n- " + strings.Join(t.appsOf(change), "\n- ")
-	res, ok, err := t.Ask.Ask(ctx, req, q, u.bind())
+	res, ok, err := t.Ask.Ask(ctx, req, confirm.Lines(q), u.bind())
 	if err != nil || res != nil {
 		return res, ChangeOut{}, err
 	}
@@ -567,7 +568,7 @@ func (t *Tools) groupCreate(ctx context.Context, req *mcp.CallToolRequest, in Gr
 	if slices.Contains(known, in.Name) {
 		return nil, ChangeOut{}, fmt.Errorf("group %q already exists", in.Name)
 	}
-	res, ok, err := t.Ask.Ask(ctx, req, fmt.Sprintf("Create the empty group %q?\n\nIt opens no app by itself; apps or shared items may use it later.", in.Name), "")
+	res, ok, err := t.Ask.Ask(ctx, req, confirm.Q(fmt.Sprintf("Create the empty group %q?", in.Name), "It opens no app by itself; apps or shared items may use it later"), "")
 	if err != nil || res != nil {
 		return res, ChangeOut{}, err
 	}
@@ -604,7 +605,7 @@ func (t *Tools) setupEmail(ctx context.Context, req *mcp.CallToolRequest, in Set
 	}
 	q := fmt.Sprintf("Email %s a set-up link to %s %s?\n\nWhoever reads %s can set a new password and register a passkey for %s (link valid %d h).",
 		in.Username, short(u.Email), t.mark(u.Email), short(u.Email), in.Username, h)
-	res, ok, err := t.Ask.Ask(ctx, req, q, u.bind())
+	res, ok, err := t.Ask.Ask(ctx, req, confirm.Lines(q), u.bind())
 	if err != nil || res != nil {
 		return res, ChangeOut{}, err
 	}
@@ -637,7 +638,7 @@ func (t *Tools) logout(ctx context.Context, req *mcp.CallToolRequest, in UserOnl
 		return nil, ChangeOut{}, fmt.Errorf("you can't log yourself out here: it would end this connection too. Use the login portal")
 	}
 	q := fmt.Sprintf("Log %s out everywhere now?\n\nEvery login session and app token of theirs ends; they can log in again right away with their own password and passkey.", in.Username)
-	res, ok, err := t.Ask.Ask(ctx, req, q, u.bind())
+	res, ok, err := t.Ask.Ask(ctx, req, confirm.Lines(q), u.bind())
 	if err != nil || res != nil {
 		return res, ChangeOut{}, err
 	}
@@ -665,7 +666,7 @@ func (t *Tools) disable(ctx context.Context, req *mcp.CallToolRequest, in UserOn
 		return nil, ChangeOut{}, fmt.Errorf("%s is already disabled", in.Username)
 	}
 	q := fmt.Sprintf("Disable %s? They lose EVERY login now.\n\nEvery session and token of the login server ends and they can't log in until enabled again (admin_enable). %sNothing of theirs is deleted.\n\nType their username, %s, to confirm.", in.Username, t.appPasswordsLine(), in.Username)
-	res, ok, err := t.Ask.AskTyped(ctx, req, q, u.bind(), "username", in.Username)
+	res, ok, err := t.Ask.AskTyped(ctx, req, confirm.Lines(q), u.bind(), "username", in.Username)
 	if err != nil || res != nil {
 		return res, ChangeOut{}, err
 	}
@@ -689,7 +690,7 @@ func (t *Tools) enable(ctx context.Context, req *mcp.CallToolRequest, in UserOnl
 	}
 	q := fmt.Sprintf("Enable %s again?\n\nThey can log in again with their own password and passkey, with their groups as before: %s.%s", in.Username,
 		strings.Join(u.out(false).Groups, ", "), t.resumeLine())
-	res, ok, err := t.Ask.Ask(ctx, req, q, u.bind())
+	res, ok, err := t.Ask.Ask(ctx, req, confirm.Lines(q), u.bind())
 	if err != nil || res != nil {
 		return res, ChangeOut{}, err
 	}

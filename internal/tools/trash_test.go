@@ -48,11 +48,11 @@ func TestTrashOnlyWithThePersonsYes(t *testing.T) {
 	if r := trash("m1", "m2", "m3"); !r.IsError || len(m.updates) != 0 {
 		t.Fatalf("declined, yet %q, %v", resultText(r), m.updates)
 	}
-	first, _, _ := strings.Cut(asked, "\n")
-	if !strings.Contains(first, "Move 2 mail(s) to Trash") || !strings.Contains(first, `"Newsletter" from news@x.example`) {
+	first, _, _ := cutQ(asked)
+	if !strings.Contains(first, "Move 2 mails to Trash?") || !strings.Contains(first, `"Newsletter" from news@x.example`) {
 		t.Errorf("first line: %q", first)
 	}
-	if !strings.Contains(asked, "restore them from Trash in your mail app.") {
+	if !strings.Contains(asked, "restore them from Trash in your mail app") {
 		t.Errorf("restore hint: %q", asked)
 	}
 

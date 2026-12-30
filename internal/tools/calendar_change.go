@@ -3,6 +3,7 @@ package tools
 import (
 	"context"
 	"fmt"
+	"github.com/igorski89/sgnl-mcp/internal/confirm"
 	"regexp"
 	"strconv"
 	"strings"
@@ -50,6 +51,14 @@ func whenText(start time.Time, allDay bool) string {
 
 // attendeesOf: the other people on the event (not the organizer, not the
 // person), each with an OUTSIDE mark.
+// attendeesFact: "Attendees who get the update by email: a, b".
+func attendeesFact(who []string, what string) string {
+	if len(who) == 0 {
+		return "No attendees to tell"
+	}
+	return "Attendees who get " + what + " by email: " + strings.Join(who, ", ")
+}
+
 func (t *Tools) attendeesOf(ctx context.Context, e calEvent, me string) (list []string, outside int) {
 	org, _ := strings.CutPrefix(strings.ToLower(e.Organizer), "mailto:")
 	for _, p := range e.Participants {
@@ -59,7 +68,8 @@ func (t *Tools) attendeesOf(ctx context.Context, e calEvent, me string) (list []
 		}
 		if !t.internal(ctx, a) {
 			outside++
-			a += " (OUTSIDE the company)"
+			list = append(list, oneLine(a, 100)+" "+confirm.Outside)
+			continue
 		}
 		list = append(list, oneLine(a, 100))
 	}
@@ -212,17 +222,15 @@ func (t *Tools) eventRespond(ctx context.Context, req *mcp.CallToolRequest, in E
 	}
 	orgShown := oneLine(org, 100)
 	if !t.internal(ctx, org) {
-		orgShown += " (OUTSIDE the company)"
+		orgShown += " " + confirm.Outside
 	}
 	title := oneLine(e.Title, 60)
-	first := fmt.Sprintf("Answer %s to %q on %s? %s gets your answer by email.", word, title, whenText(start, e.ShowWithoutTime), orgShown)
+	question, when := fmt.Sprintf("Answer %s to %q?", word, title), "On "+whenText(start, e.ShowWithoutTime)
 	if series {
-		first = fmt.Sprintf("Answer %s to ALL meetings of %q (%s, next %s)? %s gets your answer by email.", word, title, ruleText(e), whenText(start, e.ShowWithoutTime), orgShown)
+		question, when = fmt.Sprintf("Answer %s to ALL meetings of %q?", word, title), ruleText(e)+", next "+whenText(start, e.ShowWithoutTime)
 	}
-	body := first + "\n\nWas: " + answer(e.Participants[mine].ParticipationStatus) + "\n"
-	if t.outside.recent(me.Username) {
-		body += "\nWARNING: your assistant read email from outside the company in the last 30 minutes; make sure this is what you asked for.\n"
-	}
+	body := confirm.Q(question, when, orgShown+" gets your answer by email", "Your answer was: "+answer(e.Participants[mine].ParticipationStatus),
+		t.readOutside(me.Username))
 	res, ok, err := t.confirm(ctx, req, body, e.ID+"|"+mine+"|"+status+"|"+e.Start+"|"+fmt.Sprint(series))
 	if err != nil || res != nil {
 		return res, EventChangeOut{}, err
@@ -380,15 +388,16 @@ func (t *Tools) eventUpdate(ctx context.Context, req *mcp.CallToolRequest, in Ev
 		// A private event: no one else is told; in the person's own calendar
 		// no question, in a shared one always.
 		if owner != "" {
-			q := fmt.Sprintf("Change %q in %s: %s? %s", oneLine(cur.Title, 60), where(owner, calName), strings.Join(changes, "; "), seenByAll)
+			q := fmt.Sprintf("Change %q in %s?", oneLine(cur.Title, 60), where(owner, calName))
+			rule := ""
 			if series && occ == "" {
-				q = fmt.Sprintf("Change ALL meetings of %q (%s) in %s: %s? %s", oneLine(e.Title, 60), ruleText(e), where(owner, calName), strings.Join(changes, "; "), seenByAll)
+				q, rule = fmt.Sprintf("Change ALL meetings of %q in %s?", oneLine(e.Title, 60), where(owner, calName)), ruleText(e)
 			}
 			if occ != "" {
-				q = fmt.Sprintf("Change only the meeting %q on %s in %s: %s? %s", oneLine(cur.Title, 60), whenText(oldStart, cur.ShowWithoutTime), where(owner, calName),
-					strings.Join(changes, "; "), seenByAll)
+				q = fmt.Sprintf("Change only the meeting %q on %s in %s?", oneLine(cur.Title, 60), whenText(oldStart, cur.ShowWithoutTime), where(owner, calName))
 			}
-			res, ok, err := t.confirm(ctx, req, q+"\n\nNo one is mailed.", acct+"|"+e.ID+"|"+e.Start+"|"+e.Title+"|"+occ+"|"+fmt.Sprint(e.RecurrenceOver)+"|"+fmt.Sprint(patch))
+			q = confirm.Q(q, rule, "Changes: "+strings.Join(changes, "; "), "No one is mailed", seenByAll)
+			res, ok, err := t.confirm(ctx, req, q, acct+"|"+e.ID+"|"+e.Start+"|"+e.Title+"|"+occ+"|"+fmt.Sprint(e.RecurrenceOver)+"|"+fmt.Sprint(patch))
 			if err != nil || res != nil {
 				return res, EventChangeOut{}, err
 			}
@@ -419,34 +428,30 @@ func (t *Tools) eventUpdate(ctx context.Context, req *mcp.CallToolRequest, in Ev
 		return nil, EventChangeOut{}, fmt.Errorf("this meeting is over: change it in your calendar app if needed (no update would be sent)")
 	}
 	who, outside := t.attendeesOf(ctx, e, self)
-	var first string
+	in_ := ""
+	if owner != "" {
+		in_ = " in " + where(owner, calName)
+	}
+	var question, rule, gets string
 	switch {
 	case occ != "":
-		first = fmt.Sprintf("Change only the meeting %q on %s: %s? %d attendee(s) get the updated series by email", oneLine(cur.Title, 60), whenText(oldStart, cur.ShowWithoutTime),
-			strings.Join(changes, "; "), len(who))
+		question = fmt.Sprintf("Change only the meeting %q on %s%s?", oneLine(cur.Title, 60), whenText(oldStart, cur.ShowWithoutTime), in_)
+		gets = "the updated series"
 	case series:
-		first = fmt.Sprintf("Change ALL meetings of %q (%s): %s? %d attendee(s) get the update by email", oneLine(e.Title, 60), ruleText(e), strings.Join(changes, "; "), len(who))
+		question, rule = fmt.Sprintf("Change ALL meetings of %q%s?", oneLine(e.Title, 60), in_), ruleText(e)
+		gets = "the update"
 	default:
-		first = fmt.Sprintf("Change the meeting %q: %s? %d attendee(s) get the update by email", oneLine(e.Title, 60), strings.Join(changes, "; "), len(who))
+		question = fmt.Sprintf("Change the meeting %q%s?", oneLine(e.Title, 60), in_)
+		gets = "the update"
 	}
-	if outside > 0 {
-		first += fmt.Sprintf(" (%d OUTSIDE the company)", outside)
-	}
+	name := ""
 	if owner != "" {
-		first = fmt.Sprintf("In %s, as %s: %s", where(owner, calName), oneLine(owner, 80), first)
+		name = "The update goes out in " + oneLine(owner, 80) + "'s name. " + seenByAll
 	}
-	var b strings.Builder
-	b.WriteString(first + ".\n\nWas: " + whenText(oldStart, cur.ShowWithoutTime) + "\n")
-	if owner != "" {
-		b.WriteString("The update goes out in " + oneLine(owner, 80) + "'s name. " + seenByAll + "\n")
-	}
-	for _, a := range who {
-		b.WriteString("Attendee: " + a + "\n")
-	}
-	if t.outside.recent(me.Username) {
-		b.WriteString("\nWARNING: your assistant read email from outside the company in the last 30 minutes; make sure this is what you asked for.\n")
-	}
-	res, ok, err := t.confirm(ctx, req, b.String(), acct+"|"+e.ID+"|"+e.Start+"|"+e.Duration+"|"+e.Title+"|"+occ+"|"+fmt.Sprint(e.RecurrenceOver)+"|"+fmt.Sprint(patch))
+	body := confirm.Q(question, rule, "Changes: "+strings.Join(changes, "; "), "Was: "+whenText(oldStart, cur.ShowWithoutTime),
+		attendeesFact(who, gets), name, t.readOutside(me.Username))
+	_ = outside
+	res, ok, err := t.confirm(ctx, req, body, acct+"|"+e.ID+"|"+e.Start+"|"+e.Duration+"|"+e.Title+"|"+occ+"|"+fmt.Sprint(e.RecurrenceOver)+"|"+fmt.Sprint(patch))
 	if err != nil || res != nil {
 		return res, EventChangeOut{}, err
 	}
@@ -553,7 +558,7 @@ func (t *Tools) eventCancel(ctx context.Context, req *mcp.CallToolRequest, in Ev
 		}
 	}
 	send := role == "organizer"
-	var b strings.Builder
+	var q string
 	what := fmt.Sprintf("the meeting %q on %s", oneLine(e.Title, 60), whenText(start, e.ShowWithoutTime))
 	switch {
 	case occ != "":
@@ -565,32 +570,22 @@ func (t *Tools) eventCancel(ctx context.Context, req *mcp.CallToolRequest, in Ev
 		if !end.After(time.Now()) {
 			return nil, EventChangeOut{}, fmt.Errorf("this meeting is over: remove it in your calendar app if needed (no cancellation would be sent)")
 		}
-		who, outside := t.attendeesOf(ctx, e, self)
-		first := fmt.Sprintf("Cancel %s? %d attendee(s) get a cancellation by email", what, len(who))
+		who, _ := t.attendeesOf(ctx, e, self)
+		question, name := fmt.Sprintf("Cancel %s?", what), ""
 		if owner != "" {
-			first = fmt.Sprintf("In %s, as %s: cancel %s? %d attendee(s) get a cancellation by email", where(owner, calName), oneLine(owner, 80), what, len(who))
+			question = fmt.Sprintf("Cancel %s in %s?", what, where(owner, calName))
+			name = "The cancellation goes out in " + oneLine(owner, 80) + "'s name. " + seenByAll
 		}
-		if outside > 0 {
-			first += fmt.Sprintf(" (%d OUTSIDE the company)", outside)
-		}
-		b.WriteString(first + ", and it is removed from " + where(owner, calName) + ".\n\n")
-		if owner != "" {
-			b.WriteString("The cancellation goes out in " + oneLine(owner, 80) + "'s name. " + seenByAll + "\n")
-		}
-		for _, a := range who {
-			b.WriteString("Attendee: " + a + "\n")
-		}
+		q = confirm.Q(question, attendeesFact(who, "a cancellation"), "It is removed from "+where(owner, calName), name)
 	} else if occ != "" {
-		fmt.Fprintf(&b, "Remove %s from %s?\n", what, where(owner, calName))
+		q = fmt.Sprintf("Remove %s from %s?", what, where(owner, calName))
 	} else if owner != "" {
-		fmt.Fprintf(&b, "Delete %s from %s? It can't be restored. %s\n", what, where(owner, calName), seenByAll)
+		q = confirm.Q(fmt.Sprintf("Delete %s from %s?", what, where(owner, calName)), "It can't be restored", seenByAll)
 	} else {
-		fmt.Fprintf(&b, "Delete your private event: %s, from your calendar? It can't be restored.\n", what)
+		q = confirm.Q(fmt.Sprintf("Delete your private event %s?", what), "It can't be restored")
 	}
-	if t.outside.recent(me.Username) {
-		b.WriteString("\nWARNING: your assistant read email from outside the company in the last 30 minutes; make sure this is what you asked for.\n")
-	}
-	res, ok, err := t.confirm(ctx, req, b.String(), acct+"|"+e.ID+"|"+e.Start+"|"+e.Title+"|"+fmt.Sprint(send)+"|"+occ+"|"+fmt.Sprint(e.RecurrenceOver))
+	q = confirm.Q(q, t.readOutside(me.Username))
+	res, ok, err := t.confirm(ctx, req, q, acct+"|"+e.ID+"|"+e.Start+"|"+e.Title+"|"+fmt.Sprint(send)+"|"+occ+"|"+fmt.Sprint(e.RecurrenceOver))
 	if err != nil || res != nil {
 		return res, EventChangeOut{}, err
 	}

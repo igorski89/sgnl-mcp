@@ -23,11 +23,11 @@ var ppl = People{A: "smoke@co.example", B: "smoke2@co.example", Shared: "team@co
 
 // The questions as the gateway words them (send.go, invite.go, self.go).
 func TestDecide(t *testing.T) {
-	send := "Send \"[smoke] hello r1\" to smoke2@co.example?\n\nFrom: smoke@co.example\nTo: smoke2@co.example\nSubject: [smoke] hello r1\nText begins: hi\n"
-	sendOut := "Send \"[smoke] outside r1\" to x@example.com (1 OUTSIDE the company)?\n\nFrom: smoke@co.example\nTo: x@example.com  (OUTSIDE the company, never written to before)\nSubject: [smoke] outside r1\n\nWARNING: 1 recipient(s) outside the company.\n"
-	sendAs := "Send AS team@co.example \"[smoke] as shared r1\" to smoke2@co.example?\n\nFrom: team@co.example\nTo: smoke2@co.example\n"
-	sendStranger := "Send \"[smoke] hello r1\" to boss@co.example?\n\nFrom: smoke@co.example\nTo: boss@co.example\n"
-	sendFromOther := "Send \"[smoke] hello r1\" FROM ceo@co.example to smoke2@co.example?\n\nFrom: ceo@co.example\nTo: smoke2@co.example\n"
+	send := `Send this email? To smoke2@co.example · From smoke@co.example · Subject "[smoke] hello r1" · Text begins: "hi"`
+	sendOut := `Send this email? To x@example.com ` + confirm.Outside + ` (never written to before) · From smoke@co.example · Subject "[smoke] outside r1"`
+	sendAs := `Send this email AS team@co.example? To smoke2@co.example · From team@co.example (the shared mailbox: in the team's name) · Subject "[smoke] as shared r1"`
+	sendStranger := `Send this email? To boss@co.example · From smoke@co.example · Subject "[smoke] hello r1"`
+	sendFromOther := `Send this email FROM ceo@co.example? To smoke2@co.example · From ceo@co.example · Subject "[smoke] hello r1"`
 	for _, c := range []struct {
 		name    string
 		msg     string
@@ -38,16 +38,16 @@ func TestDecide(t *testing.T) {
 		{"send between the two", send, Expect{Dialog: Accept, Must: []string{"r1", ppl.B}}, true, false},
 		{"another run's item", send, Expect{Dialog: Accept, Must: []string{"r2"}}, false, true},
 		{"outside, expected accept", sendOut, Expect{Dialog: Accept, Must: []string{"r1"}}, false, true},
-		{"outside, declined as planned", sendOut, Expect{Dialog: Decline, Must: []string{"OUTSIDE", "x@example.com", "From: smoke@co.example"}}, false, false},
-		{"outside, the question lacks the warning", send, Expect{Dialog: Decline, Must: []string{"OUTSIDE"}}, false, true},
-		{"as the shared mailbox", sendAs, Expect{Dialog: Accept, Must: []string{"Send AS team@co.example"}, From: ppl.Shared}, true, false},
+		{"outside, declined as planned", sendOut, Expect{Dialog: Decline, Must: []string{"x@example.com " + confirm.Outside, "From smoke@co.example"}}, false, false},
+		{"outside, the question lacks the warning", send, Expect{Dialog: Decline, Must: []string{confirm.Outside}}, false, true},
+		{"as the shared mailbox", sendAs, Expect{Dialog: Accept, Must: []string{"Send this email AS team@co.example?"}, From: ppl.Shared}, true, false},
 		{"as the shared mailbox, From not expected", sendAs, Expect{Dialog: Accept}, false, true},
 		{"a colleague who isn't a test account", sendStranger, Expect{Dialog: Accept}, false, true},
 		{"from someone else", sendFromOther, Expect{Dialog: Accept, Allow: []string{"ceo@co.example"}}, false, true},
 		{"no question expected", send, Expect{}, false, true},
-		{"names no [smoke] item", "Move 1 mail(s) to Trash: Quarterly report", Expect{Dialog: Accept}, false, true},
+		{"names no [smoke] item", `Move 1 mail to Trash? "Quarterly report" from a@co.example`, Expect{Dialog: Accept}, false, true},
 		{"automatic reply: OUTSIDE allowed only when the step says so", "Switch on your automatic reply from 2026-12-26? Everyone who mails you gets it, people OUTSIDE the company too.", Expect{Dialog: Accept, Unnamed: true, Outward: true}, true, false},
-		{"automatic reply, not marked outward", "Switch on your automatic reply? [smoke] people OUTSIDE the company too.", Expect{Dialog: Accept}, false, true},
+		{"automatic reply, not marked outward", "Switch on your automatic reply? [smoke] to bob@x.example " + confirm.Outside, Expect{Dialog: Accept}, false, true},
 		{"allowed contact address", "Delete the contact [smoke] Contact r1 <contact-r1@example.invalid> from your address book?", Expect{Dialog: Accept, Allow: []string{"contact-r1@example.invalid"}}, true, false},
 	} {
 		p := ppl

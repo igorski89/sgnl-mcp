@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"encoding/json"
 	"fmt"
+	"github.com/igorski89/sgnl-mcp/internal/confirm"
 	"net/mail"
 	"strings"
 
@@ -244,14 +245,14 @@ func (t *Tools) contactDelete(ctx context.Context, req *mcp.CallToolRequest, in 
 	if len(c.Emails) > 0 {
 		who += " <" + oneLine(c.Emails[0], 100) + ">"
 	}
-	q := fmt.Sprintf("Delete the contact %s from your address book? It can't be undone.", who)
+	also := ""
 	if len(c.Emails) > 1 || len(c.Phones) > 0 || c.Company != "" {
-		q += fmt.Sprintf("\n\nIt also has: %d more email address(es), %d phone number(s)", max(len(c.Emails)-1, 0), len(c.Phones))
+		also = fmt.Sprintf("It also has %d more email address(es), %d phone number(s)", max(len(c.Emails)-1, 0), len(c.Phones))
 		if c.Company != "" {
-			q += ", company " + oneLine(c.Company, 60)
+			also += ", company " + oneLine(c.Company, 60)
 		}
-		q += "."
 	}
+	q := confirm.Q(fmt.Sprintf("Delete the contact %s from your address book?", who), "It can't be undone", also)
 	b, _ := json.Marshal(c)
 	res, ok, err := t.confirm(ctx, req, q, string(b))
 	if err != nil || res != nil {

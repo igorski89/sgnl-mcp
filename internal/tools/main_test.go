@@ -20,5 +20,6 @@ func TestMain(m *testing.M) {
 		t = t.Add(2 * time.Second)
 		return t
 	}
+	confirm.Strict = true
 	os.Exit(m.Run())
 }

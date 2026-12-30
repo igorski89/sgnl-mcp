@@ -3,6 +3,7 @@ package admin
 import (
 	"context"
 	"fmt"
+	"github.com/igorski89/sgnl-mcp/internal/confirm"
 	"net/url"
 	"slices"
 	"strings"
@@ -298,11 +299,11 @@ func (t *Tools) suspendResume(ctx context.Context, req *mcp.CallToolRequest, in 
 	if suspend {
 		q := fmt.Sprintf("SUSPEND %s everywhere? They lose every login and app token now.\n\n- %s\n\nNothing is deleted: %s. admin_resume gives it back.\n\nType their username, %s, to confirm.",
 			user, strings.Join(lines, "\n- "), t.kept(), user)
-		res, ok, err = t.Ask.AskTyped(ctx, req, q, u.bind()+"\n"+strings.Join(keys, "\n"), "username", user)
+		res, ok, err = t.Ask.AskTyped(ctx, req, confirm.Lines(q), u.bind()+"\n"+strings.Join(keys, "\n"), "username", user)
 	} else {
 		q := fmt.Sprintf("Resume %s: give their access back?\n\n- %s\n\nIf this was a suspected compromise: %s.",
 			user, strings.Join(lines, "\n- "), t.compromised("first"))
-		res, ok, err = t.Ask.Ask(ctx, req, q, u.bind()+"\n"+strings.Join(keys, "\n"))
+		res, ok, err = t.Ask.Ask(ctx, req, confirm.Lines(q), u.bind()+"\n"+strings.Join(keys, "\n"))
 	}
 	if err != nil || res != nil {
 		return res, SuspendOut{}, err

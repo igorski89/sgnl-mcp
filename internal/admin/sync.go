@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/igorski89/sgnl-mcp/internal/confirm"
 	"maps"
 	"slices"
 	"strings"
@@ -341,9 +342,9 @@ func (t *Tools) sync(ctx context.Context, req *mcp.CallToolRequest, in SyncIn) (
 	var err error
 	if typed {
 		q += "\n\nIf that is right, type " + t.syncGroup() + " to confirm."
-		res, ok, err = t.Ask.AskTyped(ctx, req, q, bind, "group", t.syncGroup())
+		res, ok, err = t.Ask.AskTyped(ctx, req, confirm.Lines(q), bind, "group", t.syncGroup())
 	} else {
-		res, ok, err = t.Ask.Ask(ctx, req, q, bind)
+		res, ok, err = t.Ask.Ask(ctx, req, confirm.Lines(q), bind)
 	}
 	if err != nil || res != nil {
 		return res, SyncOut{}, err

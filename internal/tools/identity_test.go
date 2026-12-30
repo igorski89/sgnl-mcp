@@ -51,7 +51,7 @@ func TestIdentitiesAndSendingFromAnAlias(t *testing.T) {
 	if r := send(t, cs); r.IsError {
 		t.Fatalf("send: %s", resultText(r))
 	}
-	if !strings.HasPrefix(asked, `Send "Offer" FROM sales@co.example to colleague@co.example`) {
+	if !strings.HasPrefix(asked, `Send this email FROM sales@co.example? To colleague@co.example`) {
 		t.Errorf("first line: %s", asked)
 	}
 	if sub := f.submissions[0]["create"].(map[string]any)["s"].(map[string]any); sub["identityId"] != "id2" {

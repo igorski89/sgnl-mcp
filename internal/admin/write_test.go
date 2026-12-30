@@ -284,8 +284,8 @@ func TestInvite(t *testing.T) {
 	if isErr || !strings.Contains(txt, `"done":"invited"`) {
 		t.Fatalf("invite: %q", txt)
 	}
-	first := strings.SplitN((*asked)[0].Message, "\n", 2)[0]
-	if first != `Invite "Lena Test" as lena@co.example, set-up link to boss+lena@co.example (a COMPANY mailbox)?` {
+	first := (*asked)[0].Message
+	if !strings.HasPrefix(first, `Invite "Lena Test" as lena@co.example, set-up link to boss+lena@co.example (a COMPANY mailbox)? `) {
 		t.Errorf("first line: %q", first)
 	}
 	if got := f.changed(); !slices.Equal(got, []string{"POST /api/admin/users", "POST /api/admin/users/lena/invite 72h"}) {
@@ -295,7 +295,7 @@ func TestInvite(t *testing.T) {
 		t.Errorf("created: %+v", u)
 	}
 	call(t, cs, "admin_invite", map[string]any{"username": "mia", "name": "Mia", "email": "mia@personal.example", "hours": 5})
-	if first := strings.SplitN((*asked)[1].Message, "\n", 2)[0]; !strings.HasSuffix(first, "mia@personal.example (outside)?") {
+	if first := (*asked)[1].Message; !strings.Contains(first, "mia@personal.example "+confirm.Outside+"?") {
 		t.Errorf("outside: %q", first)
 	}
 }
@@ -355,7 +355,7 @@ func TestFinishInvite(t *testing.T) {
 	if isErr || !strings.Contains(txt, `"groups":["developers","sgnl_users"]`) || !strings.Contains(txt, "sgnl-vault-sync") || strings.Contains(txt, "freebusy") {
 		t.Fatalf("finish: %q", txt)
 	}
-	if first := strings.SplitN((*asked)[0].Message, "\n", 2)[0]; first != "Finish the set-up of anna: email anna@co.example, groups sgnl_users, developers?" {
+	if first := (*asked)[0].Message; !strings.HasPrefix(first, "Finish the set-up of anna: email anna@co.example, groups sgnl_users, developers? This opens: sgnl_users: ALL") {
 		t.Errorf("first line: %q", first)
 	}
 	if f.users["anna"].Email != "anna@co.example" {
@@ -392,7 +392,7 @@ func TestGroupChanges(t *testing.T) {
 	if isErr || !strings.Contains(txt, `"done":"removed from sgnl_users, admins"`) {
 		t.Fatalf("remove: %q", txt)
 	}
-	if q := (*asked)[1].Message; !strings.HasPrefix(q, "Remove hugo from sgnl_users, admins? They lose EVERY app.") || !strings.Contains(q, "They lose:\n- sgnl_users: ALL") {
+	if q := (*asked)[1].Message; !strings.HasPrefix(q, "Remove hugo from sgnl_users, admins? They lose EVERY app · ") || !strings.Contains(q, "They lose: sgnl_users: ALL") {
 		t.Errorf("remove question: %q", q)
 	}
 	if len(f.users["hugo"].Groups) != 0 {
@@ -424,7 +424,7 @@ func TestDisableNeedsTheTypedUsername(t *testing.T) {
 		t.Fatalf("disable: %q", txt)
 	}
 	q := (*asked)[0]
-	if !strings.HasPrefix(q.Message, "Disable hugo? They lose EVERY login now.") || !strings.Contains(q.Message, "App passwords in mail, Forgejo and the file app keep working") {
+	if !strings.HasPrefix(q.Message, "Disable hugo? They lose EVERY login now · ") || !strings.HasSuffix(q.Message, "· Type their username, hugo, to confirm") || !strings.Contains(q.Message, "App passwords in mail, Forgejo and the file app keep working") {
 		t.Errorf("question: %q", q.Message)
 	}
 	if b, _ := json.Marshal(q.RequestedSchema); !strings.Contains(string(b), `"required":["username"]`) || strings.Contains(string(b), "default") {
@@ -448,7 +448,7 @@ func TestLogoutAndSetupEmail(t *testing.T) {
 	if txt, isErr := call(t, cs, "admin_setup_email", map[string]any{"username": "anna"}); isErr || !strings.Contains(txt, "anna@personal.example") {
 		t.Errorf("setup: %q", txt)
 	}
-	if q := (*asked)[1].Message; !strings.HasPrefix(q, "Email anna a set-up link to anna@personal.example (outside)?") {
+	if q := (*asked)[1].Message; !strings.HasPrefix(q, "Email anna a set-up link to anna@personal.example "+confirm.Outside+"?") {
 		t.Errorf("question: %q", q)
 	}
 	if got := f.changed(); !slices.Equal(got, []string{"POST /api/admin/users/hugo/logout", "POST /api/admin/users/anna/invite 24h"}) {

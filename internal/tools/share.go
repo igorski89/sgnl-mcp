@@ -3,6 +3,7 @@ package tools
 import (
 	"context"
 	"fmt"
+	"github.com/igorski89/sgnl-mcp/internal/confirm"
 	"log/slog"
 	"net/url"
 	"slices"
@@ -123,13 +124,9 @@ func (t *Tools) fileShare(ctx context.Context, req *mcp.CallToolRequest, in File
 		who += " (" + oneLine(to.Username, 60) + ")"
 	}
 	verb := map[string]string{"view": "VIEW", "edit": "VIEW AND CHANGE"}[access]
-	var b strings.Builder
-	fmt.Fprintf(&b, "Share the %s %q with %s, who can %s it?\n\n", kind, name, who, verb)
-	b.WriteString("They see it under \"Shared with me\" in their file app. You can stop sharing later (ask the assistant, or in your file app).\n")
-	if t.outside.recent(me.Username) {
-		b.WriteString("\nWARNING: your assistant read email from outside the company in the last 30 minutes; make sure this is what you asked for.\n")
-	}
-	res, ok, err := t.confirm(ctx, req, b.String(), it.ID+"|"+to.ID+"|"+role)
+	question := confirm.Q(fmt.Sprintf("Share the %s %q with %s, who can %s it?", kind, name, who, verb),
+		"They see it under \"Shared with me\" in their file app", "You can stop sharing later (ask the assistant, or in your file app)", t.readOutside(me.Username))
+	res, ok, err := t.confirm(ctx, req, question, it.ID+"|"+to.ID+"|"+role)
 	if err != nil || res != nil {
 		return res, FileShareOut{}, err
 	}

@@ -2,6 +2,7 @@ package tools
 
 import (
 	"context"
+	"github.com/igorski89/sgnl-mcp/internal/confirm"
 	"strings"
 	"testing"
 
@@ -65,7 +66,7 @@ func TestRespondOnlyAsAttendeeWithYes(t *testing.T) {
 	if r := calCall(t, cs, "event_respond", map[string]any{"id": "e1", "answer": "decline"}); r.IsError {
 		t.Fatal(resultText(r))
 	}
-	first, _, _ := strings.Cut(asked, "\n")
+	first, _, _ := cutQ(asked)
 	if !strings.Contains(first, `Answer DECLINE to "Q4 review"`) || !strings.Contains(first, "anna@co.example gets your answer") {
 		t.Errorf("first line: %q", first)
 	}
@@ -97,7 +98,7 @@ func TestUpdateAndCancel(t *testing.T) {
 	if r := calCall(t, cs, "event_update", map[string]any{"id": "e1", "start": "2099-12-03T11:00"}); !r.IsError || len(f.sets) != 1 {
 		t.Fatalf("declined update: %q", resultText(r))
 	}
-	if first, _, _ := strings.Cut(asked[0], "\n"); !strings.Contains(first, `Change the meeting "Q4 review"`) || !strings.Contains(first, "1 OUTSIDE") || !strings.Contains(first, "11:00") {
+	if first, _, _ := cutQ(asked[0]); !strings.Contains(first, `Change the meeting "Q4 review"`) || !strings.Contains(first, "p@other.example "+confirm.Outside) || !strings.Contains(first, "11:00") {
 		t.Errorf("update first line: %q", first)
 	}
 	answer = "accept"
@@ -114,7 +115,7 @@ func TestUpdateAndCancel(t *testing.T) {
 	if a := f.sets[2]; a["sendSchedulingMessages"] != true || a["destroy"].([]any)[0] != "e1" {
 		t.Fatalf("cancel: %v", a)
 	}
-	if first, _, _ := strings.Cut(asked[len(asked)-1], "\n"); !strings.Contains(first, "Cancel the meeting") || !strings.Contains(first, "2 attendee(s)") {
+	if first, _, _ := cutQ(asked[len(asked)-1]); !strings.Contains(first, "Cancel the meeting") || !strings.Contains(first, "Attendees who get a cancellation by email: me@co.example, p@other.example "+confirm.Outside) {
 		t.Errorf("cancel first line: %q", first)
 	}
 	n := len(asked)

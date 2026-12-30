@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"github.com/igorski89/sgnl-mcp/internal/confirm"
 	"log/slog"
 	"path"
 	"strings"
@@ -100,31 +101,21 @@ func (t *Tools) fileOfficeEdit(ctx context.Context, req *mcp.CallToolRequest, in
 			return nil, FileOfficeEditOut{}, err
 		}
 	}
-	first := fmt.Sprintf("Change %q: %s", shown, oneLine(lines[0], 160))
+	question, others := fmt.Sprintf("Change %q?", shown), ""
 	if shared {
-		first = fmt.Sprintf("Change the SHARED file %q (others see the change): %s", shown, oneLine(lines[0], 160))
+		question, others = fmt.Sprintf("Change the SHARED file %q?", shown), "Others see the change"
 	}
-	if n := len(lines); n > 1 {
-		first += fmt.Sprintf(", and %d more change(s)", n-1)
-	}
-	var b strings.Builder
-	fmt.Fprintf(&b, "%s?\n\nFile: %s, %s → %s\n", first, shown, size(len(data)), size(len(out)))
+	facts := []string{others, fmt.Sprintf("%s → %s", size(len(data)), size(len(out)))}
 	for i, l := range lines {
 		if i == 20 {
-			fmt.Fprintf(&b, "… and %d more change(s)\n", len(lines)-20)
+			facts = append(facts, fmt.Sprintf("… and %d more change(s)", len(lines)-20))
 			break
 		}
-		fmt.Fprintf(&b, "%d. %s\n", i+1, oneLine(l, 300))
+		facts = append(facts, fmt.Sprintf("%d. %s", i+1, oneLine(l, 300)))
 	}
-	if note != "" {
-		b.WriteString(note + ".\n")
-	}
-	b.WriteString("Everything else in the file stays as it is; the previous version is kept.\n")
-	if t.outside.recent(me.Username) {
-		b.WriteString("\nWARNING: your assistant read email from outside the company in the last 30 minutes; make sure this is what you asked for.\n")
-	}
+	q := confirm.Q(question, append(facts, note, "Everything else in the file stays as it is; the previous version is kept", t.readOutside(me.Username))...)
 	sum := sha256.Sum256(out)
-	res, ok, err := t.confirm(ctx, req, b.String(), p+"|"+etag+"|"+hex.EncodeToString(sum[:]))
+	res, ok, err := t.confirm(ctx, req, q, p+"|"+etag+"|"+hex.EncodeToString(sum[:]))
 	if err != nil || res != nil {
 		return res, FileOfficeEditOut{}, err
 	}

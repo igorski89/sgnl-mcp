@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"github.com/igorski89/sgnl-mcp/internal/confirm"
 	"slices"
 	"strconv"
 	"strings"
@@ -361,7 +362,7 @@ func Steps() []Step {
 		{Name: "send AS the shared mailbox", Who: A, Tool: "mail_send", Write: true, Needs: []string{"a_sh_draft"}, Args: func(r *Runner) map[string]any {
 			return map[string]any{"account": r.people.Shared, "id": r.v("a_sh_draft")}
 		}, Expect: func(r *Runner) Expect {
-			return Expect{Dialog: Accept, Must: []string{r.run, "Send AS " + r.people.Shared}, From: r.people.Shared}
+			return Expect{Dialog: Accept, Must: []string{r.run, "Send this email AS " + r.people.Shared + "?"}, From: r.people.Shared}
 		}},
 		{Name: "B gets it", Who: B, Tool: "mail_search", Needs: []string{"a_sh_draft"}, Poll: 90 * time.Second, Args: func(r *Runner) map[string]any { return map[string]any{"query": r.run} },
 			Check: func(r *Runner, o callOut) error { return findMail("", tag+" as shared "+r.run)(r, o) }},
@@ -374,12 +375,12 @@ func Steps() []Step {
 		{Name: "send to outside: declined", Who: A, Tool: "mail_send", Write: true, Needs: []string{"a_out_draft"}, WantErr: "declined",
 			Args: func(r *Runner) map[string]any { return map[string]any{"id": r.v("a_out_draft")} },
 			Expect: func(r *Runner) Expect {
-				return Expect{Dialog: Decline, Must: []string{"OUTSIDE", r.cfg.Outside, "From: " + r.people.A, r.run}}
+				return Expect{Dialog: Decline, Must: []string{r.cfg.Outside + " " + confirm.Outside, "From " + r.people.A, r.run}}
 			}},
 		{Name: "invite outside: declined", Who: A, Tool: "event_invite", Write: true, WantErr: "declined", Args: func(r *Runner) map[string]any {
 			return map[string]any{"title": tag + " outside " + r.run, "start": r.day(3) + "T09:00", "attendees": []string{r.cfg.Outside}}
 		}, Expect: func(r *Runner) Expect {
-			return Expect{Dialog: Decline, Must: []string{"OUTSIDE", r.cfg.Outside, r.run}}
+			return Expect{Dialog: Decline, Must: []string{r.cfg.Outside + " " + confirm.Outside, r.run}}
 		}},
 
 		// ---- calendar
@@ -506,7 +507,9 @@ func Steps() []Step {
 				return map[string]any{"email": r.people.B, "name": tag + " B " + r.run, "lists": []int{atoi(r.v("nl_list"))}}
 			}, Check: setNum("nl_sub", "id")},
 		{Name: "subscribe outside: declined", Who: B, Tool: "newsletter_subscriber_add", Write: true, Needs: []string{"nl_list"}, WantErr: "declined",
-			Expect: func(r *Runner) Expect { return Expect{Dialog: Decline, Must: []string{"OUTSIDE", r.cfg.Outside}} },
+			Expect: func(r *Runner) Expect {
+				return Expect{Dialog: Decline, Must: []string{r.cfg.Outside + " " + confirm.Outside}}
+			},
 			Args: func(r *Runner) map[string]any {
 				return map[string]any{"email": r.cfg.Outside, "name": tag + " outside " + r.run, "lists": []int{atoi(r.v("nl_list"))}}
 			}},

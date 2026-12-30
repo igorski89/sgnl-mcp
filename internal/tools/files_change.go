@@ -3,6 +3,7 @@ package tools
 import (
 	"context"
 	"fmt"
+	"github.com/igorski89/sgnl-mcp/internal/confirm"
 	"net/url"
 	"path"
 	"strings"
@@ -111,7 +112,7 @@ func (t *Tools) fileMove(ctx context.Context, req *mcp.CallToolRequest, in FileM
 		if seenTo != "" {
 			b.WriteString("Where it goes: " + seenTo + "\n")
 		}
-		res, ok, err := t.confirm(ctx, req, b.String(), src+"|"+dst)
+		res, ok, err := t.confirm(ctx, req, confirm.Lines(b.String()), src+"|"+dst)
 		if err != nil || res != nil {
 			return res, FileChangeOut{}, err
 		}
@@ -272,7 +273,7 @@ func (t *Tools) fileTrash(ctx context.Context, req *mcp.CallToolRequest, in File
 	} else {
 		b.WriteString("You can restore it from the trash bin in your file app.\n")
 	}
-	res, ok, err := t.confirm(ctx, req, b.String(), p+"|"+it.ID)
+	res, ok, err := t.confirm(ctx, req, confirm.Lines(b.String()), p+"|"+it.ID)
 	if err != nil || res != nil {
 		return res, FileChangeOut{}, err
 	}
@@ -395,7 +396,7 @@ func (t *Tools) fileVersionRestore(ctx context.Context, req *mcp.CallToolRequest
 	if seen != "" {
 		first = fmt.Sprintf("Restore your SHARED file %q (others see it) to its version of %s (%s bytes)?", shownPath(sp, p), oneLine(v.Modified, 40), oneLine(v.Size, 12))
 	}
-	res, ok, err := t.confirm(ctx, req, first+"\n\nThe current content is kept as a version, so this can be undone the same way.\n", p+"|"+etag+"|"+v.ID)
+	res, ok, err := t.confirm(ctx, req, confirm.Q(first, "The current content is kept as a version, so this can be undone the same way"), p+"|"+etag+"|"+v.ID)
 	if err != nil || res != nil {
 		return res, FileChangeOut{}, err
 	}

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"github.com/igorski89/sgnl-mcp/internal/confirm"
 	"log/slog"
 	"slices"
 	"strings"
@@ -40,6 +41,15 @@ func (s *seen) mark(who string) {
 		s.m = map[string]time.Time{}
 	}
 	s.m[who] = time.Now()
+}
+
+// readOutside: the warning fact if the person's assistant read mail from
+// outside recently ("" if not).
+func (t *Tools) readOutside(who string) string {
+	if t.outside.recent(who) {
+		return confirm.ReadOutside
+	}
+	return ""
 }
 
 func (s *seen) recent(who string) bool {
@@ -79,9 +89,10 @@ func (t *Tools) sawMail(ctx context.Context, from []address) {
 }
 
 // oneLine: text from a mail made safe for the confirmation dialog: visible
-// characters only, no line breaks (so it can't fake dialog lines), short.
+// characters only, no line breaks or separators (so it can't fake the
+// question's facts or warnings), short.
 func oneLine(s string, max int) string {
-	s = textx.Visible(s)
+	s = confirm.Clean(textx.Visible(s))
 	s = strings.Map(func(r rune) rune {
 		if unicode.IsControl(r) || r == ' ' || r == ' ' {
 			return ' '
@@ -217,93 +228,63 @@ func (t *Tools) mailSend(ctx context.Context, req *mcp.CallToolRequest, in MailS
 		}
 	}
 
-	// What the person is asked, built only from the draft (made one-line,
-	// so nothing in it can pose as part of the question).
-	// First line: the essentials (clients may fold the rest away).
-	var b strings.Builder
-	outside, fresh := 0, 0
+	// What the person is asked, built only from the draft (values made
+	// one-line and separator-free, so nothing in it can pose as part of
+	// the question): the question first, then each fact once.
+	fresh := 0
+	outside := 0
+	byField := map[string][]string{}
 	for _, x := range rs {
+		a := oneLine(x.email, 200)
 		if x.outside {
 			outside++
+			a += " " + confirm.Outside
 		}
 		if x.new_ {
 			fresh++
+			a += " (never written to before)"
 		}
+		byField[x.field] = append(byField[x.field], a)
 	}
-	shown := make([]string, 0, 3)
-	for _, x := range rs[:min(3, len(rs))] {
-		shown = append(shown, oneLine(x.email, 80))
-	}
-	first := fmt.Sprintf("Send %q to %s", oneLine(e.Subject, 60), strings.Join(shown, ", "))
+	question := "Send this email?"
+	from := "From " + oneLine(e.From[0].Email, 200)
 	if accountOf(ctx) != "" {
-		// From a shared mailbox: say so first, it goes out in the team's name.
-		first = fmt.Sprintf("Send AS %s %q to %s", oneLine(e.From[0].Email, 80), oneLine(e.Subject, 60), strings.Join(shown, ", "))
+		// From a shared mailbox: it goes out in the team's name.
+		question = fmt.Sprintf("Send this email AS %s?", oneLine(e.From[0].Email, 80))
+		from += " (the shared mailbox: in the team's name)"
 	} else if me, _ := personOf(ctx); me.Email != "" && !strings.EqualFold(e.From[0].Email, me.Email) {
-		// From another of the person's addresses (an alias): name it first.
-		first = fmt.Sprintf("Send %q FROM %s to %s", oneLine(e.Subject, 60), oneLine(e.From[0].Email, 80), strings.Join(shown, ", "))
+		question = fmt.Sprintf("Send this email FROM %s?", oneLine(e.From[0].Email, 80))
 	}
-	if len(rs) > 3 {
-		first += fmt.Sprintf(" and %d more", len(rs)-3)
+	facts := []string{}
+	for _, f := range []string{"To", "Cc", "Bcc"} {
+		if len(byField[f]) > 0 {
+			facts = append(facts, f+" "+strings.Join(byField[f], ", "))
+		}
 	}
-	if outside > 0 {
-		first += fmt.Sprintf(" (%d OUTSIDE the company)", outside)
-	}
-	// Attachments on the first line too: clients fold the rest of the
-	// question, and a file going out is what matters most to see.
-	if n := len(e.Attachments); n > 0 {
-		names := make([]string, 0, 3)
-		for _, a := range e.Attachments[:min(3, n)] {
-			names = append(names, oneLine(a.Name, 40))
-		}
-		list := strings.Join(names, ", ")
-		if n > 3 {
-			list += ", …"
-		}
-		first += fmt.Sprintf(" with %d attachment%s: %s", n, map[bool]string{true: "s", false: ""}[n > 1], list)
-	}
-	b.WriteString(first + "?\n\nFrom: " + oneLine(e.From[0].Email, 200) + "\n")
-	for _, x := range rs {
-		var tags []string
-		if x.outside {
-			tags = append(tags, "OUTSIDE the company")
-		}
-		if x.new_ {
-			tags = append(tags, "never written to before")
-		}
-		line := x.field + ": " + oneLine(x.email, 200)
-		if len(tags) > 0 {
-			line += "  (" + strings.Join(tags, ", ") + ")"
-		}
-		b.WriteString(line + "\n")
-	}
-	b.WriteString("Subject: " + oneLine(e.Subject, 200) + "\n")
+	facts = append(facts, from, fmt.Sprintf("Subject %q", oneLine(e.Subject, 200)))
 	if len(e.Attachments) > 0 {
 		names := make([]string, len(e.Attachments))
 		for i, a := range e.Attachments {
 			names[i] = oneLine(a.Name, 80)
 		}
-		b.WriteString(fmt.Sprintf("Attachments (%d): %s\n", len(names), strings.Join(names, ", ")))
+		facts = append(facts, fmt.Sprintf("%d attachment%s: %s", len(names), map[bool]string{true: "s", false: ""}[len(names) > 1], strings.Join(names, ", ")))
 	}
-	b.WriteString("Text begins: " + oneLine(toMessage(e, 2000).Text, 300) + "\n")
-	var warn []string
-	if outside > 0 {
-		warn = append(warn, fmt.Sprintf("%d recipient(s) outside the company", outside))
+	if text, quoted := t.ownText(ctx, tok, s, acct, e); quoted {
+		facts = append(facts, fmt.Sprintf("Your text: %q (+ the quoted earlier mail)", oneLine(text, 300)))
+	} else {
+		facts = append(facts, fmt.Sprintf("Text begins: %q", oneLine(text, 300)))
 	}
 	if len(rs) > 10 {
-		warn = append(warn, fmt.Sprintf("%d recipients", len(rs)))
+		facts = append(facts, confirm.Warn(fmt.Sprintf("%d recipients", len(rs))))
 	}
 	me, _ := auth.Person(ctx)
-	if t.outside.recent(me.Username) {
-		warn = append(warn, "your assistant read email from outside the company in the last 30 minutes; make sure this is what you asked for")
-	}
-	if len(warn) > 0 {
-		b.WriteString("\nWARNING: " + strings.Join(warn, "; ") + ".\n")
-	}
+	facts = append(facts, t.readOutside(me.Username))
+	q := confirm.Q(question, facts...)
 	bind := e.BlobID + "|" + idn.ID
 	for _, x := range rs {
 		bind += "|" + x.field + ":" + x.email
 	}
-	res, ok, err := t.confirm(ctx, req, b.String(), bind)
+	res, ok, err := t.confirm(ctx, req, q, bind)
 	if err != nil || res != nil {
 		return res, MailSendOut{}, err
 	}
@@ -348,4 +329,54 @@ func (t *Tools) mailSend(ctx context.Context, req *mcp.CallToolRequest, in MailS
 		note = "Sent with the person's confirmation, but the mail is still shown in Drafts: don't send it again."
 	}
 	return nil, MailSendOut{true, len(rs), outside, note}, nil
+}
+
+// ownText: the draft's text, without the quote mail_draft_create added
+// when it was made as a reply, and whether there was one. A quote is left
+// out only if it is exactly the replied-to message's, as quote() writes
+// it (found in the draft's thread by its Message-ID): anything else that
+// merely looks like a quote is shown as the person's text.
+func (t *Tools) ownText(ctx context.Context, tok string, s *jmap.Session, acct string, e emailFull) (string, bool) {
+	text := toMessage(e, 2000).Text
+	if len(e.InReplyTo) != 1 || e.ThreadID == "" {
+		return text, false
+	}
+	r, err := t.JMAP.Invoke(ctx, tok, s, mailUsing, jmap.Call{Method: "Thread/get", Args: map[string]any{"accountId": acct, "ids": []string{e.ThreadID}}})
+	if err != nil {
+		return text, false
+	}
+	var th struct {
+		List []struct {
+			EmailIDs []string `json:"emailIds"`
+		}
+	}
+	if json.Unmarshal(r[0], &th) != nil || len(th.List) != 1 {
+		return text, false
+	}
+	ids := th.List[0].EmailIDs
+	if len(ids) > 100 {
+		ids = ids[len(ids)-100:]
+	}
+	es, err := t.getEmails(ctx, tok, s, acct, ids, 6000)
+	if err != nil {
+		return text, false
+	}
+	for _, o := range es {
+		if len(o.MessageID) != 1 || o.MessageID[0] != e.InReplyTo[0] || o.ID == e.ID {
+			continue
+		}
+		quoted := quote(toMessage(o, 6000))
+		full, err := t.getEmails(ctx, tok, s, acct, []string{e.ID}, 6000+len(quoted)+maxBody)
+		if err != nil || len(full) != 1 {
+			return text, false
+		}
+		body := toMessage(full[0], 6000+len(quoted)+maxBody).Text
+		head, _, _ := strings.Cut(quoted, "\n")
+		i := strings.LastIndex(body, head)
+		if i < 0 || strings.Join(strings.Fields(body[i:]), " ") != strings.Join(strings.Fields(quoted), " ") {
+			return text, false
+		}
+		return strings.TrimSpace(body[:i]), true
+	}
+	return text, false
 }

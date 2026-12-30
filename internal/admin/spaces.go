@@ -7,6 +7,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
+	"github.com/igorski89/sgnl-mcp/internal/confirm"
 	"io"
 	"net/http"
 	"net/url"
@@ -318,7 +319,7 @@ func (t *Tools) spaces(ctx context.Context) ([]Space, error) {
 // oneLine: a name from the file app for an answer or a dialog: one line,
 // visible characters, short.
 func oneLine(s string) string {
-	return strings.Join(strings.Fields(short(s)), " ")
+	return strings.Join(strings.Fields(confirm.Clean(short(s))), " ")
 }
 
 type fileIdent struct {
@@ -500,11 +501,11 @@ func (t *Tools) spaceCreate(ctx context.Context, req *mcp.CallToolRequest, in Sp
 	if err != nil {
 		return nil, SpaceChangeOut{}, err
 	}
-	q := fmt.Sprintf("Create the project space %q with %s (%s) as manager?\n\nYou stay a manager too. Everyone added later sees all its files.", name, mgr.Name, mgr.Username)
+	q := fmt.Sprintf("Create the project space %q with %s (%s) as manager?\n\nYou stay a manager too. Everyone added later sees all its files.", confirm.Clean(name), mgr.Name, mgr.Username)
 	if quota > 0 {
 		q += " Size limit: " + gbText(in.QuotaGB) + "."
 	}
-	res, ok, err := t.Ask.Ask(ctx, req, q, name+"|"+mgr.ID+"|"+strconv.FormatInt(quota, 10)+"|"+desc)
+	res, ok, err := t.Ask.Ask(ctx, req, confirm.Lines(q), name+"|"+mgr.ID+"|"+strconv.FormatInt(quota, 10)+"|"+desc)
 	if err != nil || res != nil {
 		return res, SpaceChangeOut{}, err
 	}
@@ -610,7 +611,7 @@ func (t *Tools) spaceMemberAdd(ctx context.Context, req *mcp.CallToolRequest, in
 		subject = "the group " + who.Name + " (all its members)"
 	}
 	q := fmt.Sprintf("Give %s %s access to all of %q?", subject, roleText(role), s.Name)
-	res, ok, err := t.Ask.Ask(ctx, req, q, s.bind()+"|"+who.ID+"|"+role)
+	res, ok, err := t.Ask.Ask(ctx, req, confirm.Lines(q), s.bind()+"|"+who.ID+"|"+role)
 	if err != nil || res != nil {
 		return res, SpaceChangeOut{}, err
 	}
@@ -668,7 +669,7 @@ func (t *Tools) spaceMemberRemove(ctx context.Context, req *mcp.CallToolRequest,
 		return nil, SpaceChangeOut{}, fmt.Errorf("you can't remove yourself here: you'd no longer manage %q", s.Name)
 	}
 	q := fmt.Sprintf("Remove %s from %q: they lose access to all its files?\n\nThe files stay; they can be added again.", who.Name, s.Name)
-	res, ok, err := t.Ask.Ask(ctx, req, q, s.bind()+"|"+who.ID)
+	res, ok, err := t.Ask.Ask(ctx, req, confirm.Lines(q), s.bind()+"|"+who.ID)
 	if err != nil || res != nil {
 		return res, SpaceChangeOut{}, err
 	}
@@ -712,7 +713,7 @@ func (t *Tools) spaceMemberRole(ctx context.Context, req *mcp.CallToolRequest, i
 		return nil, SpaceChangeOut{}, fmt.Errorf("you can't take your own manager role here: you'd no longer manage %q", s.Name)
 	}
 	q := fmt.Sprintf("Change %s in %q from %s to %s: they can then %s it?", who.Name, s.Name, m.Role, role, strings.ToLower(roleText(role)))
-	res, ok, err := t.Ask.Ask(ctx, req, q, s.bind()+"|"+who.ID+"|"+role)
+	res, ok, err := t.Ask.Ask(ctx, req, confirm.Lines(q), s.bind()+"|"+who.ID+"|"+role)
 	if err != nil || res != nil {
 		return res, SpaceChangeOut{}, err
 	}
@@ -754,7 +755,7 @@ func (t *Tools) spaceQuota(ctx context.Context, req *mcp.CallToolRequest, in Spa
 		now = gbText(*s.QuotaGB)
 	}
 	q := fmt.Sprintf("Set the size limit of %q to %s (now %s)?\n\nIt uses %s. When it's full, nobody can add files to it.", s.Name, gbText(in.QuotaGB), now, gbText(s.used/(1<<30)))
-	res, ok, err := t.Ask.Ask(ctx, req, q, s.bind()+"|"+strconv.FormatInt(b, 10))
+	res, ok, err := t.Ask.Ask(ctx, req, confirm.Lines(q), s.bind()+"|"+strconv.FormatInt(b, 10))
 	if err != nil || res != nil {
 		return res, SpaceChangeOut{}, err
 	}

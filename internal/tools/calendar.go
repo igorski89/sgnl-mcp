@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/igorski89/sgnl-mcp/internal/confirm"
 	"log/slog"
 	"maps"
 	"slices"
@@ -412,8 +413,8 @@ func (t *Tools) eventCreate(ctx context.Context, req *mcp.CallToolRequest, in Ev
 		} else {
 			when = when[:16]
 		}
-		q := fmt.Sprintf("Add %q on %s to %s's calendar %q? Everyone who can see that calendar will see it.\n\nNo one is invited.",
-			oneLine(in.Title, 80), when, oneLine(c.Owner, 80), oneLine(c.Name, 60))
+		q := confirm.Q(fmt.Sprintf("Add %q to %s's calendar %q?", oneLine(in.Title, 80), oneLine(c.Owner, 80), oneLine(c.Name, 60)),
+			"On "+when, "Everyone who can see that calendar will see it", "No one is invited")
 		b, _ := json.Marshal(e)
 		res, ok, err := t.confirm(ctx, req, q, acct+"|"+c.ID+"|"+string(b))
 		if err != nil || res != nil {

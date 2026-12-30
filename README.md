@@ -38,7 +38,7 @@ groups, the server's health).
 | `mail_trash` | mail (JMAP) | move mail to Trash (at most 25), **only after the person confirms**; restorable |
 | `out_of_office_get` | mail (JMAP) | the automatic reply: on/off, dates, text |
 | `out_of_office_set` | mail (JMAP) | switch it on (**only after the person confirms** dates and whole text; plain text) or off |
-| `mail_send` | mail (JMAP) | send a draft, **only after the person confirms**; the first line names a sender other than the main address |
+| `mail_send` | mail (JMAP) | send a draft, **only after the person confirms**; the question names a sender other than the main address |
 | `calendar_list` | calendar (JMAP) | the person's calendars and those shared with them, with whether they may add events |
 | `event_list` | calendar (JMAP) | events in a date range (own, or with `account` a shared calendar); each meeting of a repeating series on its own day (the gateway expands series itself: the mail server's query finds a series only by its first day) |
 | `event_read` | calendar (JMAP) | one event in full: organizer, attendees and their answers |
@@ -410,7 +410,7 @@ only on loopback.
   Shared mailboxes: every mail tool takes an optional `account`, one
   the mail server lists for the person (it enforces who may do what);
   sending from one needs a sending address the server gives the person
-  there, and the confirmation's first line says "Send AS <address>".
+  there, and the confirmation asks "Send this email AS <address>?".
   The out-of-office reply (it answers every sender) is switched on only
   after the person confirms the dates and the whole text; plain text only,
   through its own path in the JMAP client. Forwarding and filters stay

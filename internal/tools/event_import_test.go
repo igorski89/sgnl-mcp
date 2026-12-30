@@ -2,6 +2,7 @@ package tools
 
 import (
 	"context"
+	"github.com/igorski89/sgnl-mcp/internal/confirm"
 	"strings"
 	"testing"
 
@@ -37,8 +38,8 @@ func TestImportInvitation(t *testing.T) {
 	if r := calCall(t, cs, "event_import", map[string]any{"id": "m1"}); !r.IsError || len(f.sets) != 0 {
 		t.Fatalf("declined: %q, %v", resultText(r), f.sets)
 	}
-	first, _, _ := strings.Cut(asked, "\n")
-	if !strings.Contains(first, `"Partner sync"`) || !strings.Contains(first, "bob@other.example (OUTSIDE the company)") || !strings.Contains(first, "Nothing is sent") {
+	first, _, _ := cutQ(asked)
+	if !strings.Contains(first, `"Partner sync"`) || !strings.Contains(first, "From bob@other.example "+confirm.Outside) || !strings.Contains(first, "Nothing is sent") {
 		t.Errorf("first line: %q", first)
 	}
 	act = "accept"
