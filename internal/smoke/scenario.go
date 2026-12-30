@@ -431,7 +431,27 @@ func Steps() []Step {
 		{Name: "A moves the meeting", Who: A, Tool: "event_update", Write: true, Needs: []string{"a_inv"}, Expect: mustAsk(), Args: func(r *Runner) map[string]any {
 			return map[string]any{"id": r.v("a_inv"), "minutes": 45}
 		}},
+		// B's copy gets the move before the cancellation: delivered in the
+		// same second, the older update was applied after it (Stalwart
+		// 1.4.0, dev 2026-12-30) and brought B's copy back.
+		{Name: "B sees the move", Who: B, Tool: "event_list", Needs: []string{"b_ev"}, Poll: 90 * time.Second,
+			Args: func(r *Runner) map[string]any { return map[string]any{"from": r.day(3), "to": r.day(3)} },
+			Check: func(r *Runner, o callOut) error {
+				if ev := find(glist(o.out, "events"), "title", "meeting "+r.run); ev == nil || gstr(ev, "duration") != "PT45M" {
+					return errMissing
+				}
+				return nil
+			}},
 		{Name: "A cancels the meeting", Who: A, Tool: "event_cancel", Write: true, Needs: []string{"a_inv"}, Expect: accept(), Args: func(r *Runner) map[string]any { return map[string]any{"id": r.v("a_inv")} }},
+
+		{Name: "B sees it cancelled", Who: B, Tool: "event_list", Needs: []string{"b_ev"}, Poll: 90 * time.Second,
+			Args: func(r *Runner) map[string]any { return map[string]any{"from": r.day(3), "to": r.day(3)} },
+			Check: func(r *Runner, o callOut) error {
+				if ev := find(glist(o.out, "events"), "title", "meeting "+r.run); ev != nil && gstr(ev, "status") != "cancelled" {
+					return errMissing
+				}
+				return nil
+			}},
 
 		// ---- out of office: a window a month ahead, then off
 		{Name: "out of office on", Who: B, Tool: "out_of_office_set", Write: true, Expect: func(*Runner) Expect {
