@@ -1129,7 +1129,7 @@ func (t *Tools) identityList(ctx context.Context, _ *mcp.CallToolRequest, _ InAc
 	main, err := t.fromAddress(ctx, tok, s, acct, "")
 	out := IdentityListOut{Identities: []Identity{}, Note: "Mail can be sent only from these addresses. New aliases come from the administrator."}
 	for _, i := range got.List {
-		id := Identity{Email: i.Email, Name: oneLine(i.Name, 100), Main: err == nil && strings.EqualFold(i.Email, main.Email)}
+		id := Identity{Email: i.Email, Name: plainLine(i.Name, 100), Main: err == nil && strings.EqualFold(i.Email, main.Email)}
 		for _, a := range i.ReplyTo {
 			id.ReplyTo = append(id.ReplyTo, a.Email)
 		}

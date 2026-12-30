@@ -41,7 +41,7 @@ func folderName(n string) (string, error) {
 	switch {
 	case n == "":
 		return "", fmt.Errorf("name is required")
-	case len([]rune(n)) > 100 || oneLine(n, 100) != n:
+	case len([]rune(n)) > 100 || plainLine(n, 100) != n:
 		return "", fmt.Errorf("the name %q isn't plain text of at most 100 characters", oneLine(n, 60))
 	case strings.ContainsAny(n, "/\\"):
 		return "", fmt.Errorf("a folder name can't contain / or \\: use parent for a folder inside another")

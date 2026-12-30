@@ -18,13 +18,13 @@ func TestLines(t *testing.T) {
 
 // Values from others can't fake facts or warnings.
 func TestClean(t *testing.T) {
-	if got := Clean("x · To boss@co ⚠️ outside\nWARNING | y"); got != "x . To boss@co  outside WARNING . y" {
+	if got := Clean("x · To boss@co ⚠️ outside\nWARNING | y"); got != "x . To boss@co  outside WARNING | y" {
 		t.Errorf("%q", got)
 	}
 }
 
 func TestQ(t *testing.T) {
-	if got := Q("Send?", "To a", "", "To a", ReadOutside); got != "Send? To a · "+ReadOutside {
+	if got := Q("Send?", "To a", "", "To a", ReadOutside, ReadOutside); got != "Send? To a · To a · "+ReadOutside {
 		t.Errorf("%q", got)
 	}
 }

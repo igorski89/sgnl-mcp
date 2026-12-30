@@ -52,7 +52,7 @@ func (in ContactWriteIn) fields() (map[string]any, error) {
 	f := map[string]any{}
 	plain := func(what, v string, max int) (string, error) {
 		v = strings.TrimSpace(v)
-		if len([]rune(v)) > max || oneLine(v, max) != v {
+		if len([]rune(v)) > max || plainLine(v, max) != v {
 			return "", fmt.Errorf("%s %q isn't plain text of at most %d characters", what, oneLine(v, 40), max)
 		}
 		return v, nil

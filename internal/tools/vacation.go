@@ -130,7 +130,7 @@ func (t *Tools) outOfOfficeSet(ctx context.Context, req *mcp.CallToolRequest, in
 	if len([]rune(text)) > maxVacationText {
 		return nil, OutOfOfficeOut{}, fmt.Errorf("text: at most %d characters", maxVacationText)
 	}
-	subject := oneLine(in.Subject, 200)
+	subject := plainLine(in.Subject, 200)
 	loc := t.loc()
 	today := time.Now().In(loc)
 	from := time.Date(today.Year(), today.Month(), today.Day(), 0, 0, 0, 0, loc)

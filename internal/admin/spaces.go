@@ -319,7 +319,7 @@ func (t *Tools) spaces(ctx context.Context) ([]Space, error) {
 // oneLine: a name from the file app for an answer or a dialog: one line,
 // visible characters, short.
 func oneLine(s string) string {
-	return strings.Join(strings.Fields(confirm.Clean(short(s))), " ")
+	return strings.Join(strings.Fields(short(s)), " ")
 }
 
 type fileIdent struct {

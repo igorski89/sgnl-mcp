@@ -673,7 +673,7 @@ func (t *Tools) calendarsOf(ctx context.Context, tok string, s *jmap.Session, ac
 		}
 		// Someone else's calendar: only what its rights say (none reported: read only).
 		can := own || c.MyRights["mayWriteAll"] || c.MyRights["mayWriteOwn"]
-		out = append(out, CalendarInfo{Account: a.Name, Owner: a.Name, Name: oneLine(c.Name, 100), ID: c.ID, Yours: own,
+		out = append(out, CalendarInfo{Account: a.Name, Owner: a.Name, Name: plainLine(c.Name, 100), ID: c.ID, Yours: own,
 			CanAdd: can && !a.IsReadOnly, ReadOnly: !can || a.IsReadOnly, isDefault: c.IsDefault,
 			writeAll: (own || c.MyRights["mayWriteAll"]) && !a.IsReadOnly})
 	}

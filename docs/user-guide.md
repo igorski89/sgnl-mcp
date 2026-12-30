@@ -129,7 +129,7 @@ The confirmation shows the dates and the whole text, because everyone who writes
 Before anything is sent, your app shows a confirmation like this one:
 
 ```
-Send this email? To anna@company.com · Cc partner@other.org ⚠️ outside the company (never written to before) · From you@company.com · Subject "Meeting on Thursday" · Your text: "Hi Anna, Thursday works for me…" (+ the quoted earlier mail)
+Send this email? To anna@company.com · Cc partner@other.org ⚠️ outside the company (never written to before) · From you@company.com · Subject "Meeting on Thursday" · Your text: "Hi Anna, Thursday works for me…" (+ the quoted mail from anna@company.com, 2026-12-29T16:02:11Z)
 
                                     [Decline]  [Accept]
 ```
@@ -140,7 +140,7 @@ Every confirmation reads the same way: the question first, then the facts, separ
 
 - **⚠️ outside the company:** next to a recipient who is not a colleague.
 - **never written to before:** you haven't sent mail to this address yet.
-- **Your text … (+ the quoted earlier mail):** when you reply, only your own new text is shown; the mail you're answering is quoted below it unchanged. If the quote was changed, the question shows the text from its beginning instead.
+- **Your text … (+ the quoted mail from …):** when you reply, only your own new text is shown, and which mail is quoted below it unchanged. If the quote was changed, the question shows the text from its beginning instead.
 - **⚠️ … recipients:** more than 10 people will get it.
 - **⚠️ Claude read mail from outside in the last 30 minutes:** if you didn't ask for this email yourself, decline it (see [Staying safe](#staying-safe)).
 

@@ -88,13 +88,20 @@ func (t *Tools) sawMail(ctx context.Context, from []address) {
 	}
 }
 
-// oneLine: text from a mail made safe for the confirmation dialog: visible
-// characters only, no line breaks or separators (so it can't fake the
-// question's facts or warnings), short.
+// oneLine: a value someone else wrote, made safe for a confirmation
+// question: visible characters only, no line breaks, separator dots or
+// warning signs (so it can't fake the question's facts or warnings),
+// short. For what a tool returns, writes or compares, use plainLine.
 func oneLine(s string, max int) string {
-	s = confirm.Clean(textx.Visible(s))
+	return plainLine(confirm.Clean(s), max)
+}
+
+// plainLine: visible characters on one line, short (values a tool returns,
+// writes or compares: not altered beyond that).
+func plainLine(s string, max int) string {
+	s = textx.Visible(s)
 	s = strings.Map(func(r rune) rune {
-		if unicode.IsControl(r) || r == ' ' || r == ' ' {
+		if unicode.IsControl(r) || r == '\u2028' || r == '\u2029' {
 			return ' '
 		}
 		return r
@@ -269,8 +276,8 @@ func (t *Tools) mailSend(ctx context.Context, req *mcp.CallToolRequest, in MailS
 		}
 		facts = append(facts, fmt.Sprintf("%d attachment%s: %s", len(names), map[bool]string{true: "s", false: ""}[len(names) > 1], strings.Join(names, ", ")))
 	}
-	if text, quoted := t.ownText(ctx, tok, s, acct, e); quoted {
-		facts = append(facts, fmt.Sprintf("Your text: %q (+ the quoted earlier mail)", oneLine(text, 300)))
+	if text, of := t.ownText(ctx, tok, s, acct, e); of != "" {
+		facts = append(facts, fmt.Sprintf("Your text: %q (+ the quoted mail %s)", oneLine(text, 300), of))
 	} else {
 		facts = append(facts, fmt.Sprintf("Text begins: %q", oneLine(text, 300)))
 	}
@@ -332,18 +339,19 @@ func (t *Tools) mailSend(ctx context.Context, req *mcp.CallToolRequest, in MailS
 }
 
 // ownText: the draft's text, without the quote mail_draft_create added
-// when it was made as a reply, and whether there was one. A quote is left
+// when it was made as a reply, and which mail is quoted ("from X, <date>";
+// "" when nothing was left out). A quote is left
 // out only if it is exactly the replied-to message's, as quote() writes
 // it (found in the draft's thread by its Message-ID): anything else that
 // merely looks like a quote is shown as the person's text.
-func (t *Tools) ownText(ctx context.Context, tok string, s *jmap.Session, acct string, e emailFull) (string, bool) {
+func (t *Tools) ownText(ctx context.Context, tok string, s *jmap.Session, acct string, e emailFull) (string, string) {
 	text := toMessage(e, 2000).Text
 	if len(e.InReplyTo) != 1 || e.ThreadID == "" {
-		return text, false
+		return text, ""
 	}
 	r, err := t.JMAP.Invoke(ctx, tok, s, mailUsing, jmap.Call{Method: "Thread/get", Args: map[string]any{"accountId": acct, "ids": []string{e.ThreadID}}})
 	if err != nil {
-		return text, false
+		return text, ""
 	}
 	var th struct {
 		List []struct {
@@ -351,7 +359,7 @@ func (t *Tools) ownText(ctx context.Context, tok string, s *jmap.Session, acct s
 		}
 	}
 	if json.Unmarshal(r[0], &th) != nil || len(th.List) != 1 {
-		return text, false
+		return text, ""
 	}
 	ids := th.List[0].EmailIDs
 	if len(ids) > 100 {
@@ -359,7 +367,7 @@ func (t *Tools) ownText(ctx context.Context, tok string, s *jmap.Session, acct s
 	}
 	es, err := t.getEmails(ctx, tok, s, acct, ids, 6000)
 	if err != nil {
-		return text, false
+		return text, ""
 	}
 	for _, o := range es {
 		if len(o.MessageID) != 1 || o.MessageID[0] != e.InReplyTo[0] || o.ID == e.ID {
@@ -368,15 +376,16 @@ func (t *Tools) ownText(ctx context.Context, tok string, s *jmap.Session, acct s
 		quoted := quote(toMessage(o, 6000))
 		full, err := t.getEmails(ctx, tok, s, acct, []string{e.ID}, 6000+len(quoted)+maxBody)
 		if err != nil || len(full) != 1 {
-			return text, false
+			return text, ""
 		}
 		body := toMessage(full[0], 6000+len(quoted)+maxBody).Text
 		head, _, _ := strings.Cut(quoted, "\n")
 		i := strings.LastIndex(body, head)
 		if i < 0 || strings.Join(strings.Fields(body[i:]), " ") != strings.Join(strings.Fields(quoted), " ") {
-			return text, false
+			return text, ""
 		}
-		return strings.TrimSpace(body[:i]), true
+		m := toMessage(o, 0)
+		return strings.TrimSpace(body[:i]), "from " + oneLine(m.From, 120) + ", " + oneLine(m.Received, 25)
 	}
-	return text, false
+	return text, ""
 }

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"github.com/igorski89/sgnl-mcp/internal/confirm"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -73,6 +74,7 @@ func (t *Tools) attendeesOf(ctx context.Context, e calEvent, me string) (list []
 		}
 		list = append(list, oneLine(a, 100))
 	}
+	slices.Sort(list)
 	return
 }
 
@@ -576,15 +578,14 @@ func (t *Tools) eventCancel(ctx context.Context, req *mcp.CallToolRequest, in Ev
 			question = fmt.Sprintf("Cancel %s in %s?", what, where(owner, calName))
 			name = "The cancellation goes out in " + oneLine(owner, 80) + "'s name. " + seenByAll
 		}
-		q = confirm.Q(question, attendeesFact(who, "a cancellation"), "It is removed from "+where(owner, calName), name)
+		q = confirm.Q(question, attendeesFact(who, "a cancellation"), "It is removed from "+where(owner, calName), name, t.readOutside(me.Username))
 	} else if occ != "" {
-		q = fmt.Sprintf("Remove %s from %s?", what, where(owner, calName))
+		q = confirm.Q(fmt.Sprintf("Remove %s from %s?", what, where(owner, calName)), t.readOutside(me.Username))
 	} else if owner != "" {
-		q = confirm.Q(fmt.Sprintf("Delete %s from %s?", what, where(owner, calName)), "It can't be restored", seenByAll)
+		q = confirm.Q(fmt.Sprintf("Delete %s from %s?", what, where(owner, calName)), "It can't be restored", seenByAll, t.readOutside(me.Username))
 	} else {
-		q = confirm.Q(fmt.Sprintf("Delete your private event %s?", what), "It can't be restored")
+		q = confirm.Q(fmt.Sprintf("Delete your private event %s?", what), "It can't be restored", t.readOutside(me.Username))
 	}
-	q = confirm.Q(q, t.readOutside(me.Username))
 	res, ok, err := t.confirm(ctx, req, q, acct+"|"+e.ID+"|"+e.Start+"|"+e.Title+"|"+fmt.Sprint(send)+"|"+occ+"|"+fmt.Sprint(e.RecurrenceOver))
 	if err != nil || res != nil {
 		return res, EventChangeOut{}, err

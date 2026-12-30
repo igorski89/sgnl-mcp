@@ -43,7 +43,7 @@ func memberKey(uid string) string {
 	return "urn:uuid:" + uid
 }
 
-func (c rawCard) name() string { return oneLine(c.Name.Full, 100) }
+func (c rawCard) name() string { return plainLine(c.Name.Full, 100) }
 
 func (c rawCard) email() string {
 	var es []string

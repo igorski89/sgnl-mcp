@@ -23,12 +23,13 @@ const ReadOutside = "⚠️ Claude read mail from outside in the last 30 minutes
 func Warn(s string) string { return "⚠️ " + s }
 
 // Q: the question with its facts: "Send this email? To … · From …".
-// Empty facts are left out, and a fact given twice is shown once.
+// Empty facts are left out, and a warning given twice is shown once
+// (other facts stay: two mails may read the same).
 func Q(question string, facts ...string) string {
 	var fs []string
 	for _, f := range facts {
 		f = strings.TrimSpace(f)
-		if f != "" && !contains(fs, f) {
+		if f != "" && !(strings.HasPrefix(f, "⚠️") && contains(fs, f)) {
 			fs = append(fs, f)
 		}
 	}
@@ -54,7 +55,7 @@ func contains(ss []string, s string) bool {
 func Clean(s string) string {
 	return strings.Map(func(r rune) rune {
 		switch r {
-		case '·', '•', '‧', '∙', '⋅', '・', '･', '|':
+		case '·', '•', '‧', '∙', '⋅', '・', '･':
 			return '.'
 		case '⚠', '\uFE0F', '\uFE0E':
 			return -1
