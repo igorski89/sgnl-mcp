@@ -32,6 +32,8 @@ type fakeCal struct {
 	// forbidAvail: principals whose free/busy Principal/getAvailability
 	// refuses with "forbidden" (Stalwart 1.3.2 on) though mayGetAvailability.
 	forbidAvail map[string]bool
+	// setErr: CalendarEvent/set refuses the create with this SetError.
+	setErr map[string]any
 }
 
 func (f *fakeCal) serve(t *testing.T) *httptest.Server {
@@ -159,6 +161,10 @@ func (f *fakeCal) serve(t *testing.T) *httptest.Server {
 				}
 			case "CalendarEvent/set":
 				f.sets = append(f.sets, args)
+				if f.setErr != nil {
+					res = map[string]any{"notCreated": map[string]any{"e": f.setErr}}
+					break
+				}
 				e := map[string]any{"id": "ev1"}
 				if !f.unscheduled {
 					e["participants"] = map[string]any{"o": map[string]any{"roles": map[string]bool{"owner": true}}}

@@ -74,3 +74,21 @@ func TestImportRefusals(t *testing.T) {
 		}
 	}
 }
+
+// A repeat import: Stalwart 1.4.0 on refuses with alreadyExists (before:
+// invalidProperties "... already exists"); both read as already there.
+func TestImportAlreadyThere(t *testing.T) {
+	asPerson(t, "me@co.example")
+	for _, se := range []map[string]any{
+		{"type": "alreadyExists", "description": "An event with UID u1 is in the calendar"},
+		{"type": "invalidProperties", "description": "An event with the same UID already exists"},
+	} {
+		f := &fakeCal{mails: inviteMail("B2"), parsed: map[string]any{"B2": outsideInvite("me@co.example")}, setErr: se}
+		cs := inviteSession(t, f, func(context.Context, *mcp.ElicitRequest) (*mcp.ElicitResult, error) {
+			return &mcp.ElicitResult{Action: "accept"}, nil
+		})
+		if r := calCall(t, cs, "event_import", map[string]any{"id": "m1"}); !r.IsError || !strings.Contains(resultText(r), "already in your calendar") {
+			t.Errorf("%v: %s", se["type"], resultText(r))
+		}
+	}
+}

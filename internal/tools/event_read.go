@@ -77,7 +77,13 @@ type calParticipant struct {
 	CalendarAddress     string          `json:"calendarAddress"`
 	Roles               map[string]bool `json:"roles"`
 	ParticipationStatus string          `json:"participationStatus"`
+	// IsOwner: Stalwart 1.4.0 on (JSCalendar-bis) marks the owner here;
+	// before, roles held "owner".
+	IsOwner bool `json:"isOwner"`
 }
+
+// owner: the participant owns the event, in either shape.
+func (p calParticipant) owner() bool { return p.IsOwner || p.Roles["owner"] }
 
 func (p calParticipant) address() string {
 	if a, ok := strings.CutPrefix(strings.ToLower(p.CalendarAddress), "mailto:"); ok {
@@ -101,7 +107,7 @@ func (e calEvent) role(me string) (string, string) {
 		return "organizer", ""
 	}
 	for id, p := range e.Participants {
-		if p.address() == me && me != "" && !p.Roles["owner"] {
+		if p.address() == me && me != "" && !p.owner() {
 			return "attendee", id
 		}
 	}
@@ -172,7 +178,7 @@ func (t *Tools) eventRead(ctx context.Context, _ *mcp.CallToolRequest, in EventR
 	for _, id := range ids {
 		p := e.Participants[id]
 		a := p.address()
-		if a == "" || (p.Roles["owner"] && strings.EqualFold("mailto:"+a, e.Organizer)) {
+		if a == "" || (p.owner() && strings.EqualFold("mailto:"+a, e.Organizer)) {
 			continue // the organizer is shown above
 		}
 		out.Attendees = append(out.Attendees, Attendee{Name: textx.Visible(p.Name), Email: a, Answer: answer(p.ParticipationStatus), Outside: !t.internal(ctx, a)})
